@@ -1,0 +1,99 @@
+:root {
+  --vp-c-brand-1: #1d4ed8;
+  --vp-c-brand-2: #1e40af;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(37, 99, 235, 0.12);
+
+  --vp-font-family-base: "Inter", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, -apple-system, sans-serif;
+  --vp-font-family-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+  --vp-layout-max-width: 1480px;
+}
+
+.dark {
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #93c5fd;
+  --vp-c-brand-3: #3b82f6;
+  --vp-c-brand-soft: rgba(96, 165, 250, 0.14);
+}
+
+.vp-doc p,
+.vp-doc li {
+  line-height: 1.78;
+}
+
+.vp-doc h1 {
+  letter-spacing: -0.015em;
+  border-bottom: 1px solid var(--vp-c-divider);
+  padding-bottom: 0.45rem;
+}
+
+.vp-doc h2 {
+  letter-spacing: -0.01em;
+}
+
+.vp-doc table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.vp-doc th {
+  background-color: var(--vp-c-bg-soft);
+  font-weight: 600;
+  text-align: left;
+}
+
+.vp-doc td code,
+.vp-doc th code {
+  white-space: nowrap;
+}
+
+.diecast-mermaid-box {
+  margin: 1.25rem 0;
+  padding: 1.25rem 1rem;
+  border-radius: 8px;
+  background-color: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+  overflow-x: auto;
+}
+
+.diecast-mermaid-svg {
+  display: flex;
+  justify-content: center;
+  min-width: min-content;
+}
+
+.diecast-mermaid-svg :deep(svg) {
+  max-width: 100%;
+  height: auto;
+}
+
+.diecast-mermaid-fallback {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--vp-c-text-2);
+}
+
+.diecast-mermaid-error {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  color: var(--vp-c-danger-1);
+}
+
+.VPHome .VPHero .name {
+  letter-spacing: -0.02em;
+}
+
+.VPHome .VPFeature {
+  background-color: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.VPHome .VPFeature:hover {
+  transform: translateY(-2px);
+  background-color: var(--vp-c-bg-elv);
+}

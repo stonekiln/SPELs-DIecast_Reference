@@ -1,0 +1,202 @@
+import { defineConfig } from 'vitepress';
+
+const BASE = '/SPELs-DIecast_Reference/';
+
+export default defineConfig({
+  base: BASE,
+  cleanUrls: true,
+  title: 'SPELs-DIecast',
+  description: 'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク 公式リファレンス',
+
+  head: [
+    ['meta', { name: 'theme-color', content: '#1d4ed8' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:title', content: 'SPELs-DIecast Reference (0.6.1+)' }],
+    [
+      'meta',
+      {
+        property: 'og:description',
+        content:
+          'com.stonekiln.spels-diecast (0.6.1+) 公式技術リファレンス — Scopes / Prefabs / Events / Lifetimes',
+      },
+    ],
+  ],
+
+  markdown: {
+    lineNumbers: false,
+    config(md) {
+      const defaultFence = md.renderer.rules.fence!.bind(md.renderer.rules);
+      md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+        const token = tokens[idx];
+        if (token.info.trim() === 'mermaid') {
+          const encoded = encodeURIComponent(token.content);
+          return `<MermaidDiagram code="${encoded}" />`;
+        }
+        return defaultFence(tokens, idx, options, env, self);
+      };
+    },
+  },
+
+  themeConfig: {
+    // Phase 1 has full 10 pages in Japanese (/) and an English landing vessel (/en/).
+    // Setting i18nRouting: false ensures the top language switch always routes cleanly
+    // between / and /en/ with zero 404s from any subpage.
+    i18nRouting: false,
+
+    socialLinks: [
+      { icon: 'github', link: 'https://github.com/stonekiln/SPELs-DIecast' },
+    ],
+
+    search: {
+      provider: 'local',
+      options: {
+        detailedView: true,
+        locales: {
+          root: {
+            translations: {
+              button: {
+                buttonText: '検索',
+                buttonAriaLabel: 'リファレンスを検索',
+              },
+              modal: {
+                displayDetails: '詳細リストを表示',
+                resetButtonTitle: '検索語をクリア',
+                backButtonTitle: '閉じる',
+                noResultsText: '該当する項目が見つかりませんでした',
+                footer: {
+                  selectText: '移動',
+                  selectKeyAriaLabel: 'Enter',
+                  navigateText: '選択',
+                  navigateUpKeyAriaLabel: '上矢印',
+                  navigateDownKeyAriaLabel: '下矢印',
+                  closeText: '閉じる',
+                  closeKeyAriaLabel: 'Esc',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+
+  locales: {
+    root: {
+      label: '日本語',
+      lang: 'ja',
+      title: 'SPELs-DIecast',
+      description:
+        'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク (0.6.1+)',
+      themeConfig: {
+        nav: [
+          { text: '概要', link: '/' },
+          { text: '導入', link: '/getting-started' },
+          { text: '概念', link: '/concepts' },
+          {
+            text: '4機能群',
+            items: [
+              { text: 'Scopes & Ownership', link: '/scopes' },
+              { text: 'Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
+              { text: 'Events & EventHub', link: '/events' },
+              { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
+            ],
+          },
+          { text: 'Input System', link: '/input-system' },
+          { text: '診断・ガード', link: '/diagnostics' },
+          { text: 'API・移行', link: '/api-and-changelog' },
+          { text: 'llms-full.txt', link: `${BASE}llms-full.txt`, target: '_blank' },
+        ],
+        sidebar: [
+          {
+            text: 'はじめに',
+            items: [
+              { text: 'Overview（全体像）', link: '/' },
+              { text: 'Getting Started（導入手順）', link: '/getting-started' },
+              { text: 'Core Concepts（中核概念）', link: '/concepts' },
+            ],
+          },
+          {
+            text: '4つの機能群（SPEL）',
+            items: [
+              { text: 'Scopes & Ownership', link: '/scopes' },
+              { text: 'Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
+              { text: 'Events & EventHub', link: '/events' },
+              { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
+            ],
+          },
+          {
+            text: '拡張連携・検証・リファレンス',
+            items: [
+              { text: 'Input System Integration', link: '/input-system' },
+              { text: 'Diagnostics & Guards', link: '/diagnostics' },
+              { text: 'Public API & Migration', link: '/api-and-changelog' },
+            ],
+          },
+        ],
+        outline: {
+          level: [2, 3],
+          label: 'このページの目次',
+        },
+        docFooter: {
+          prev: '前のページ',
+          next: '次のページ',
+        },
+        darkModeSwitchLabel: '外観モード',
+        lightModeSwitchTitle: 'ライトモードへ切り替え',
+        darkModeSwitchTitle: 'ダークモードへ切り替え',
+        sidebarMenuLabel: 'メニュー',
+        returnToTopLabel: 'ページ先頭へ戻る',
+        langMenuLabel: '言語を切り替え',
+        footer: {
+          message: 'Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+)',
+          copyright: 'Copyright © stonekiln',
+        },
+      },
+    },
+    en: {
+      label: 'English',
+      lang: 'en',
+      link: '/en/',
+      title: 'SPELs-DIecast',
+      description:
+        'Scoped DI, Pre-Baked Mold Prefabs, Typed Event Communication, and Lifecycle Pooling Framework for Unity 6 (6000.3+)',
+      themeConfig: {
+        nav: [
+          { text: 'Home (EN)', link: '/en/' },
+          { text: '日本語版リファレンス (Full Docs)', link: '/' },
+          { text: 'llms-full.txt (JA)', link: `${BASE}llms-full.txt`, target: '_blank' },
+        ],
+        sidebar: [
+          {
+            text: 'English Documentation',
+            items: [{ text: 'Overview & Status', link: '/en/' }],
+          },
+          {
+            text: 'Japanese Reference (v0.6.1+ Complete)',
+            items: [
+              { text: 'G-01: Overview', link: '/' },
+              { text: 'G-02: Getting Started', link: '/getting-started' },
+              { text: 'G-03: Core Concepts', link: '/concepts' },
+              { text: 'G-04: Scopes & Ownership', link: '/scopes' },
+              { text: 'G-05: Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
+              { text: 'G-06: Events & EventHub', link: '/events' },
+              { text: 'G-07: Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
+              { text: 'G-08: Input System Integration', link: '/input-system' },
+              { text: 'G-09: Diagnostics & Guards', link: '/diagnostics' },
+              { text: 'G-10: Public API & Migration', link: '/api-and-changelog' },
+            ],
+          },
+        ],
+        outline: {
+          level: [2, 3],
+          label: 'On this page',
+        },
+        langMenuLabel: 'Change language',
+        footer: {
+          message: 'Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+)',
+          copyright: 'Copyright © stonekiln',
+        },
+      },
+    },
+  },
+});
