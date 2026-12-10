@@ -6,12 +6,63 @@ const props = defineProps<{
   code: string;
 }>();
 
+// custom.css の .vp-doc .diecast-mermaid-svg svg と完全一致させること。
+// Mermaid の寸法計測（body 直下の一時 DOM）と .vp-doc 内への実描画で
+// 同一フォント・同一サイズを使うことで、日本語ラベルの幅・高さずれを防ぐ。
+const DIAGRAM_FONT_FAMILY =
+  '"Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif';
+
+const LIGHT_THEME_VARIABLES = {
+  darkMode: false,
+  fontFamily: DIAGRAM_FONT_FAMILY,
+  fontSize: '14px',
+  background: '#ffffff',
+  primaryColor: '#eff6ff',
+  primaryTextColor: '#1e293b',
+  primaryBorderColor: '#93c5fd',
+  secondaryColor: '#f8fafc',
+  secondaryTextColor: '#1e293b',
+  secondaryBorderColor: '#cbd5e1',
+  tertiaryColor: '#f1f5f9',
+  tertiaryTextColor: '#1e293b',
+  tertiaryBorderColor: '#cbd5e1',
+  lineColor: '#475569',
+  textColor: '#1e293b',
+  mainBkg: '#eff6ff',
+  nodeBkg: '#eff6ff',
+  nodeBorder: '#93c5fd',
+  nodeTextColor: '#1e293b',
+  clusterBkg: '#f8fafc',
+  clusterBorder: '#cbd5e1',
+  edgeLabelBackground: '#ffffff',
+  actorBkg: '#eff6ff',
+  actorBorder: '#60a5fa',
+  actorTextColor: '#0f172a',
+  actorLineColor: '#94a3b8',
+  signalColor: '#334155',
+  signalTextColor: '#0f172a',
+  labelBoxBkgColor: '#e2e8f0',
+  labelBoxBorderColor: '#94a3b8',
+  labelTextColor: '#0f172a',
+  loopTextColor: '#0f172a',
+  noteBkgColor: '#fef9c3',
+  noteBorderColor: '#eab308',
+  noteTextColor: '#1e293b',
+};
+
+const DARK_THEME_VARIABLES = {
+  darkMode: true,
+  fontFamily: DIAGRAM_FONT_FAMILY,
+  fontSize: '14px',
+};
+
 const { isDark } = useData();
 const svgHtml = ref<string>('');
 const errorText = ref<string>('');
-let instanceCounter = 0;
 
-async function renderDiagram() {
+let renderSequence = 0;
+
+function renderDiagram() {
   if (typeof window === 'undefined') {
     return;
   }
@@ -19,38 +70,80 @@ async function renderDiagram() {
   if (!source) {
     return;
   }
-  try {
-    const mermaid = (await import('mermaid')).default;
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: isDark.value ? 'dark' : 'neutral',
-      fontFamily: '"Noto Sans JP", "Inter", system-ui, -apple-system, sans-serif',
-      flowchart: {
-        htmlLabels: true,
-        curve: 'basis',
-      },
-    });
-    instanceCounter += 1;
-    const renderId = `mermaid-svg-${Math.random().toString(36).slice(2, 9)}-${instanceCounter}`;
-    const { svg } = await mermaid.render(renderId, source);
-    svgHtml.value = svg;
-    errorText.value = '';
-  } catch (err) {
-    errorText.value = err instanceof Error ? err.message : String(err);
-  }
+  const dark = isDark.value;
+  renderSequence += 1;
+  const currentSeq = renderSequence;
+
+  enqueueMermaidRender(async () => {
+    try {
+      const mermaid = (await import('mermaid')).default;
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: dark ? 'dark' : 'base',
+        themeVariables: dark ? DARK_THEME_VARIABLES : LIGHT_THEME_VARIABLES,
+        fontFamily: DIAGRAM_FONT_FAMILY,
+        flowchart: {
+          htmlLabels: true,
+          curve: 'basis',
+          useMaxWidth: true,
+          padding: 20,
+          wrappingWidth: 320,
+          nodeSpacing: 44,
+          rankSpacing: 52,
+          diagramPadding: 16,
+        },
+        sequence: {
+          useMaxWidth: true,
+          wrap: true,
+          wrapPadding: 14,
+          width: 220,
+          actorMargin: 60,
+          noteMargin: 16,
+          boxMargin: 14,
+          diagramMarginX: 40,
+          diagramMarginY: 16,
+          actorFontFamily: DIAGRAM_FONT_FAMILY,
+          actorFontSize: 13,
+          noteFontFamily: DIAGRAM_FONT_FAMILY,
+          noteFontSize: 13,
+          messageFontFamily: DIAGRAM_FONT_FAMILY,
+          messageFontSize: 14,
+        },
+      });
+      const renderId = `mermaid-svg-${Math.random().toString(36).slice(2, 9)}-${currentSeq}`;
+      const { svg } = await mermaid.render(renderId, source);
+      if (currentSeq === renderSequence) {
+        svgHtml.value = svg;
+        errorText.value = '';
+      }
+    } catch (err) {
+      if (currentSeq === renderSequence) {
+        errorText.value = err instanceof Error ? err.message : String(err);
+      }
+    }
+  });
 }
 
 onMounted(() => {
-  void renderDiagram();
+  renderDiagram();
 });
 
 watch(
   () => [isDark.value, props.code],
   () => {
-    void renderDiagram();
+    renderDiagram();
   }
 );
+</script>
+
+<script lang="ts">
+// 同一ページ内の複数 Mermaid 図がグローバル設定・一時 DOM を競合しないよう直列化する。
+let mermaidQueue: Promise<void> = Promise.resolve();
+
+function enqueueMermaidRender(task: () => Promise<void>): void {
+  mermaidQueue = mermaidQueue.then(task, task);
+}
 </script>
 
 <template>

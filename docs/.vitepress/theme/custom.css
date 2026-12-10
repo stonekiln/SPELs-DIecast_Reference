@@ -8,7 +8,6 @@
   --vp-font-family-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --vp-home-hero-name-color: var(--vp-c-text-1);
-  --vp-layout-max-width: 1480px;
 }
 
 .dark {
@@ -16,6 +15,17 @@
   --vp-c-brand-2: #93c5fd;
   --vp-c-brand-3: #3b82f6;
   --vp-c-brand-soft: rgba(96, 165, 250, 0.14);
+}
+
+/* ナビバー検索ボタンが他要素と重なってクリック不能にならないよう前面を確保 */
+.VPNavBarSearch {
+  position: relative;
+  z-index: 3;
+}
+
+.VPNavBarSearch .DocSearch-Button {
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .vp-doc p,
@@ -33,9 +43,31 @@
   letter-spacing: -0.01em;
 }
 
+/* ---------------------------------------------------------------
+ * レイアウト: メインカラムの flex/grid 子要素が内容幅で押し広げられないよう
+ * min-width: 0 を明示し、ページ全体の横スクロールと
+ * 右目次サイドバー（.aside）との重なりを防ぐ。
+ * （.VPDoc.has-aside .content-container の標準 max-width: 688px は維持）
+ * ------------------------------------------------------------- */
+.VPDoc .container,
+.VPDoc .content,
+.VPDoc .content-container {
+  min-width: 0;
+}
+
+.VPDoc main,
+.vp-doc {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 表はメインカラム幅内に収め、幅広テーブルは表単体で横スクロールさせる。 */
 .vp-doc table {
-  display: table;
-  width: 100%;
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-collapse: collapse;
   font-size: 0.92rem;
 }
@@ -44,31 +76,78 @@
   background-color: var(--vp-c-bg-soft);
   font-weight: 600;
   text-align: left;
+  overflow-wrap: break-word;
 }
 
+.vp-doc td {
+  overflow-wrap: break-word;
+}
+
+/* 長い型名・API シグネチャもセル内で折り返せるようにし、表の過大な横幅を抑える。 */
 .vp-doc td code,
 .vp-doc th code {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
+/* ---------------------------------------------------------------
+ * Mermaid
+ * ------------------------------------------------------------- */
 .diecast-mermaid-box {
   margin: 1.25rem 0;
   padding: 1.25rem 1rem;
   border-radius: 8px;
   background-color: var(--vp-c-bg-soft);
   border: 1px solid var(--vp-c-divider);
+  max-width: 100%;
   overflow-x: auto;
 }
 
 .diecast-mermaid-svg {
-  display: flex;
-  justify-content: center;
-  min-width: min-content;
+  width: 100%;
+  min-width: 0;
 }
 
-.diecast-mermaid-svg :deep(svg) {
+.diecast-mermaid-svg > svg {
+  display: block;
+  margin: 0 auto;
   max-width: 100%;
   height: auto;
+}
+
+/*
+ * .vp-doc の段落マージン（16px 0）や行間（1.78）が SVG 内（foreignObject の
+ * HTML ラベル）へ漏れると、Mermaid が body 直下で計測した寸法と実描画寸法が
+ * ずれてノード下部・右端が見切れる。SVG 配下は Mermaid 計測時と同一フォント・
+ * 行間・余白ゼロへ厳密にリセットする。
+ * フォント指定は MermaidDiagram.vue の DIAGRAM_FONT_FAMILY と完全一致させること。
+ */
+.vp-doc .diecast-mermaid-svg svg,
+.vp-doc .diecast-mermaid-svg svg * {
+  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-transform: none;
+}
+
+.vp-doc .diecast-mermaid-svg foreignObject {
+  overflow: visible;
+}
+
+.vp-doc .diecast-mermaid-svg foreignObject div,
+.vp-doc .diecast-mermaid-svg foreignObject span,
+.vp-doc .diecast-mermaid-svg foreignObject p {
+  margin: 0;
+  padding: 0;
+  line-height: 1.5;
+  overflow: visible;
+}
+
+.vp-doc .diecast-mermaid-svg code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
 }
 
 .diecast-mermaid-fallback {

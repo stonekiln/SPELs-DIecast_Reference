@@ -51,6 +51,44 @@ export default defineConfig({
       provider: 'local',
       options: {
         detailedView: true,
+        miniSearch: {
+          // VitePress 1.6 は miniSearch 配下の関数を `_vp-fn_` でシリアライズし、
+          // クライアント側で `new Function` により復元する。そのため外部スコープの
+          // 定数・関数を一切参照しない自己完結関数として記述すること。
+          options: {
+            tokenize: (text: string, fieldName?: string): string[] => {
+              const splitRe = /[\n\r\p{Z}\p{P}]+/u;
+              const rawTokens = text.split(splitRe).filter(Boolean);
+              if (!fieldName) {
+                return rawTokens;
+              }
+              const cjkRunRe = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヵヶｰ]+/gu;
+              const maxSuffixLen = 24;
+              const out: string[] = [];
+              for (const token of rawTokens) {
+                const terms = new Set<string>([token]);
+                for (const part of token.split(cjkRunRe)) {
+                  if (part) {
+                    terms.add(part);
+                  }
+                }
+                for (const match of token.matchAll(cjkRunRe)) {
+                  const run = match[0];
+                  for (let i = 0; i < run.length; i += 1) {
+                    terms.add(run.slice(i, i + maxSuffixLen));
+                  }
+                }
+                out.push(...terms);
+              }
+              return out;
+            },
+            processTerm: (term: string): string => term.normalize('NFC').toLowerCase(),
+          },
+          searchOptions: {
+            tokenize: (text: string): string[] => text.split(/[\n\r\p{Z}\p{P}]+/u).filter(Boolean),
+            processTerm: (term: string): string => term.normalize('NFC').toLowerCase(),
+          },
+        },
         locales: {
           root: {
             translations: {

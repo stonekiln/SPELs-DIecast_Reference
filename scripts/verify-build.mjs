@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import MiniSearch from 'minisearch';
 import { JA_PAGES } from './generate-llms-txt.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -67,7 +68,7 @@ function extractHtmlIds(html) {
   return ids;
 }
 
-function main() {
+async function main() {
   const errors = [];
 
   if (!fs.existsSync(distDir)) {
@@ -244,6 +245,9 @@ function main() {
     }
   }
 
+  // 5. Verify built local search index with VitePress client-equivalent deserialization
+  const searchSummary = await verifyLocalSearchIndex(errors);
+
   if (errors.length > 0) {
     console.error(`[verify-build] FAILED with ${errors.length} error(s):`);
     for (const err of errors) {
@@ -253,8 +257,139 @@ function main() {
   }
 
   console.log(
-    `[verify-build] PASSED: ${htmlFiles.length} HTML files, ${mdFiles.length} Markdown sources, llms-full.txt, base prefix '${BASE_PREFIX}', zero broken links/anchors, zero contamination.`
+    `[verify-build] PASSED: ${htmlFiles.length} HTML files, ${mdFiles.length} Markdown sources, llms-full.txt, base prefix '${BASE_PREFIX}', zero broken links/anchors, zero contamination, local search (${searchSummary}).`
   );
 }
 
-main();
+function deserializeVitePressFunctions(value) {
+  if (Array.isArray(value)) {
+    return value.map(deserializeVitePressFunctions);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.keys(value).reduce((acc, key) => {
+      acc[key] = deserializeVitePressFunctions(value[key]);
+      return acc;
+    }, {});
+  }
+  if (typeof value === 'string' && value.startsWith('_vp-fn_')) {
+    return new Function(`return ${value.slice(7)}`)();
+  }
+  return value;
+}
+
+function extractClientMiniSearchConfig(errors) {
+  const indexHtmlPath = path.join(distDir, 'index.html');
+  if (!fs.existsSync(indexHtmlPath)) {
+    errors.push('Local search check failed: dist/index.html not found');
+    return {};
+  }
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  const match = html.match(/window\.__VP_SITE_DATA__=(?:deserializeFunctions\()?JSON\.parse\(("(?:\\.|[^"\\])*")\)\)?;/);
+  if (!match) {
+    errors.push('Local search check failed: could not locate window.__VP_SITE_DATA__ in dist/index.html');
+    return {};
+  }
+  try {
+    const rawSiteData = JSON.parse(JSON.parse(match[1]));
+    const siteData = deserializeVitePressFunctions(rawSiteData);
+    return siteData?.themeConfig?.search?.options?.miniSearch ?? {};
+  } catch (err) {
+    errors.push(
+      `Local search check failed: client siteData deserialization threw ${err instanceof Error ? err.message : String(err)}`
+    );
+    return {};
+  }
+}
+
+async function verifyLocalSearchIndex(errors) {
+  const chunksDir = path.join(distDir, 'assets', 'chunks');
+  if (!fs.existsSync(chunksDir)) {
+    errors.push(`Local search check failed: chunks directory not found at ${chunksDir}`);
+    return 'missing chunks';
+  }
+
+  const indexFile = fs
+    .readdirSync(chunksDir)
+    .find((name) => name.startsWith('@localSearchIndexroot.') && name.endsWith('.js'));
+  if (!indexFile) {
+    errors.push('Local search check failed: @localSearchIndexroot.*.js not found');
+    return 'missing index';
+  }
+
+  const clientMiniSearch = extractClientMiniSearchConfig(errors);
+  const indexModule = await import(pathToFileURL(path.join(chunksDir, indexFile)).href);
+  const rawJson = indexModule?.default;
+  if (typeof rawJson !== 'string' || rawJson.length === 0) {
+    errors.push(`Local search check failed: invalid index payload in ${indexFile}`);
+    return 'invalid payload';
+  }
+
+  // VPLocalSearchBox.vue と同一のクライアント側オプション構築
+  let miniSearch;
+  try {
+    miniSearch = MiniSearch.loadJSON(rawJson, {
+      fields: ['title', 'titles', 'text'],
+      storeFields: ['title', 'titles'],
+      searchOptions: {
+        fuzzy: 0.2,
+        prefix: true,
+        boost: { title: 4, text: 2, titles: 1 },
+        ...(clientMiniSearch?.searchOptions ?? {}),
+      },
+      ...(clientMiniSearch?.options ?? {}),
+    });
+  } catch (err) {
+    errors.push(
+      `Local search check failed: MiniSearch.loadJSON threw ${err instanceof Error ? err.message : String(err)}`
+    );
+    return 'load error';
+  }
+
+  const requiredQueries = [
+    { query: 'Mold', expectedPaths: [`${BASE_PREFIX}concepts`, `${BASE_PREFIX}prefabs-and-molds`] },
+    { query: 'PooledFactory', expectedPaths: [`${BASE_PREFIX}prefabs-and-molds`] },
+    { query: '寿命', expectedPaths: [`${BASE_PREFIX}concepts`, `${BASE_PREFIX}lifetimes-and-pooling`] },
+    { query: 'プーリング', expectedPaths: [`${BASE_PREFIX}lifetimes-and-pooling`] },
+    { query: 'プーリング'.normalize('NFD'), expectedPaths: [`${BASE_PREFIX}lifetimes-and-pooling`] },
+  ];
+
+  const counts = [];
+  for (const { query, expectedPaths } of requiredQueries) {
+    let hits;
+    try {
+      hits = miniSearch.search(query);
+    } catch (err) {
+      errors.push(
+        `Local search query '${query}' threw runtime error (check _vp-fn_ self-containment): ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+      continue;
+    }
+
+    counts.push(`${query}:${hits.length}`);
+    if (hits.length === 0) {
+      errors.push(`Local search query '${query}' returned 0 results`);
+      continue;
+    }
+
+    const matchedExpected = hits.some((hit) =>
+      expectedPaths.some((prefix) => hit.id === prefix || hit.id.startsWith(`${prefix}#`))
+    );
+    if (!matchedExpected) {
+      errors.push(
+        `Local search query '${query}' did not match any expected page (${expectedPaths.join(', ')}); top hits: ${hits
+          .slice(0, 3)
+          .map((h) => h.id)
+          .join(', ')}`
+      );
+    }
+  }
+
+  return counts.slice(0, 4).join(', ');
+}
+
+main().catch((err) => {
+  console.error('[verify-build] FATAL:', err);
+  process.exit(1);
+});
