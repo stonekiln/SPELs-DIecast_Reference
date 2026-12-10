@@ -90,7 +90,7 @@ sequenceDiagram
     Spawner->>LO: 初回のみ Instantiate + Prepare + Build()
     LO->>UL: UsageLifetime #1 を新規作成
     LO->>Comp: Injection(引数#1) → UpdateView → Subscribe(context.Lifetime = #1) → 表示ON
-    Note over Comp: 使用中 #1 (購読は UsageLifetime #1 に紐づく)
+    Note over Comp: 使用中 #1<br/>(購読は UsageLifetime #1 に紐づく)
     Comp->>LO: hub.End.OnNext(new EndRequest())
     LO->>UL: UsageLifetime #1 を破棄 (購読一括解除・期間Hub#1 完了化)
     LO->>Comp: Release() → 表示OFF → 引数初期化 (プール待機)
@@ -99,7 +99,7 @@ sequenceDiagram
     Spawner->>LO: プールから既存 LifetimeObject を取得
     LO->>UL: UsageLifetime #2 を新規作成 (別インスタンス)
     LO->>Comp: Injection(引数#2) → UpdateView → Subscribe(context.Lifetime = #2) → 表示ON
-    Note over LO,UL: LifetimeObject は同一のまま、UsageLifetime だけが #1 → #2 へ切り替わる
+    Note over LO,UL: LifetimeObject は同一のまま、<br/>UsageLifetime だけが #1 → #2 へ切り替わる
 ```
 
 ::: danger 再利用バグを防ぐ鉄則

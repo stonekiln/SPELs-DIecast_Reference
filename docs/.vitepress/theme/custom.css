@@ -95,12 +95,13 @@
  * ------------------------------------------------------------- */
 .diecast-mermaid-box {
   margin: 1.25rem 0;
-  padding: 1.25rem 1rem;
+  padding: 1.25rem 1rem 1.5rem;
   border-radius: 8px;
   background-color: var(--vp-c-bg-soft);
   border: 1px solid var(--vp-c-divider);
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: visible;
 }
 
 .diecast-mermaid-svg {
@@ -113,6 +114,7 @@
   margin: 0 auto;
   max-width: 100%;
   height: auto;
+  overflow: visible;
 }
 
 /*
