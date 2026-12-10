@@ -1,6 +1,6 @@
 ---
 title: Getting Started（導入手順と最小サンプル）
-description: Unity 6 (6000.3) への UPM Git URL 導入手順、scopedRegistries、R3.Unity の扱い、ProjectSettings、Basic サンプル。
+description: Unity 6 (6000.3) への OpenUPM / Git URL 導入手順、scopedRegistries、R3.Unity の扱い、ProjectSettings、Basic サンプル。
 ---
 
 # Getting Started（導入手順と最小サンプル）
@@ -30,18 +30,19 @@ description: Unity 6 (6000.3) への UPM Git URL 導入手順、scopedRegistries
 
 ## 1. UPM でのインストール（`Packages/manifest.json`）
 
-`VContainer` と `R3` を OpenUPM から自動解決するため、プロジェクトの `Packages/manifest.json` に **`scopedRegistries`** と **`com.stonekiln.spels-diecast` の Git URL** を追記します。
+標準の導入方法は **OpenUPM** です。プロジェクトの `Packages/manifest.json` に、OpenUPM の **`scopedRegistries`** と **`com.stonekiln.spels-diecast` の版** を追記します。`VContainer` と `R3` も、同じレジストリから自動解決されます。
 
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=Packages/com.stonekiln.spels-diecast#0.6.1"
+    "com.stonekiln.spels-diecast": "1.0.0"
   },
   "scopedRegistries": [
     {
       "name": "OpenUPM",
       "url": "https://package.openupm.com",
       "scopes": [
+        "com.stonekiln",
         "org.nuget",
         "jp.hadashikick.vcontainer",
         "com.cysharp"
@@ -51,21 +52,32 @@ description: Unity 6 (6000.3) への UPM Git URL 導入手順、scopedRegistries
 }
 ```
 
-- リポジトリ `stonekiln/SPELs-DIecast` は Public のため認証設定なしで取得できます。
+- `com.stonekiln` のスコープは `SPELs-DIecast` 自体用、`org.nuget`（`R3`）・`jp.hadashikick.vcontainer`・`com.cysharp` は依存用です。
+- Unity Editor では、**Edit > Project Settings > Package Manager** の Scoped Registries に同じ内容を登録し、**Window > Package Manager > Packages: My Registries** から `SPELs-DIecast` を Install しても導入できます。
+- OpenUPM を使えない場合は、Git URL でも導入できます（下記）。
+
+### Git URL から導入する
+
+```json
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=Packages/com.stonekiln.spels-diecast#1.0.0"
+```
+
+- リポジトリ `stonekiln/SPELs-DIecast` は Public のため認証設定なしで取得できます。`scopedRegistries` は上と同じもの（`com.stonekiln` は不要）が要ります。
 - `?path=Packages/com.stonekiln.spels-diecast#<tag>`（先頭スラッシュ付きの `?path=/Packages/com.stonekiln.spels-diecast#<tag>` も同様に有効）でパッケージディレクトリとバージョンタグを指定します。
-- `scopedRegistries` を先に保存していれば、Unity Editor の **Window > Package Manager > `+` > Install package from git URL...** に同じ Git URL を貼り付けて導入することもできます。
+- **Window > Package Manager > `+` > Install package from git URL...** に同じ Git URL を貼り付けて導入することもできます。
 
-### タグ固定と更新手順
+### 参照先の選び方と更新手順
 
-本番開発や再現性が必要な環境では、URL 末尾の `#` 以降に **`#0.6.1` のようなリリース版タグを固定することを推奨**します。
+本番開発や再現性が必要な環境では、**版を固定すること（OpenUPM の `"1.0.0"`、または Git URL の `#1.0.0`）を推奨**します。
 
 | 指定方法 | 例 | 特徴と更新方法 |
 |---|---|---|
-| **タグ固定（推奨）** | `#0.6.1` | 意図しない破壊的変更を防ぎ、チーム全員で同一版を再現できる。更新時は `manifest.json` のタグ番号を書き換える。 |
+| **OpenUPM（推奨）** | `"1.0.0"` | 版が固定され、チーム全員で同一版を再現できる。新しい版が出ると **Packages: My Registries** に表示され、**Update** で更新できる。 |
+| **Git URL のタグ固定** | `#1.0.0` | OpenUPM を使えないときの代替。更新時は `manifest.json` のタグ番号を書き換える。 |
 | **ブランチ指定** | `#main` | Unity が初回解決時のコミットハッシュを `Packages/packages-lock.json` に固定するため、自動で追従し続けるわけではない。更新時は Package Manager から Update するか、`packages-lock.json` の該当ブロックを削除して再解決させる。 |
 | **コミット固定** | `#cc5c909` | 特定コミットの検証・不具合再現用。 |
 
-バージョンを更新した際、事前生成データの保存形式が変わる版（「再ベイクが必要」と記載された版、例: `0.3.0` や `0.5.0`）を跨いだ場合は、対象シーンを開いてメニューの **SPELs-DIecast > Rebuild open scenes** を実行し、更新された Prefab・カタログ・シーンを保存してコミットしてください。
+バージョンを更新した際、事前生成データの再生成が要る版（「再生成が必要」「再ベイクが必要」と記載された版、例: `0.3.0` や `0.5.0`）を跨いだ場合は、対象シーンを開いてメニューの **SPELs-DIecast > Rebuild open scenes** を実行し、更新された Prefab・カタログ・シーンを保存してコミットしてください。
 
 ---
 

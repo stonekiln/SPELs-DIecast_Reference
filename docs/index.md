@@ -109,7 +109,7 @@ flowchart TB
 | `G-07` | **[Lifetimes & Pooling](/lifetimes-and-pooling)** | 7段階同期フェーズ、`LifetimePool`、`UsageLifetime`、`EndRequest` vs `DestroyRequest`、親子返却契約 |
 | `G-08` | **[Input System Integration](/input-system)** | Map 貸出・排他・優先順位・押下フィルタ・UI ゲート・`.inputactions` からのコード生成 |
 | `G-09` | **[Diagnostics & Guards](/diagnostics)** | `MoldBaker`、入れ子 Mold 禁止（`0.6.0`）、`PlacedMoldChecker`（`0.6.1`）、再生/ビルド前ガード、エラー対処表 |
-| `G-10` | **[Public API & Migration](/api-and-changelog)** | 深さ2公開型リファレンス一覧、`0.1.0`〜`0.6.1+` 変更履歴と破壊的変更の移行表 |
+| `G-10` | **[Public API & Migration](/api-and-changelog)** | 深さ2公開型リファレンス一覧、`0.1.0`〜`1.0.0` 変更履歴と破壊的変更の移行表 |
 
 ::: info AI・LLM 向け単一テキスト版
 日本語全10ページ（`G-01`〜`G-10`）を単一のプレーンテキストに統合した **[`llms-full.txt`](/llms-full.txt)**（および索引 **[`llms.txt`](/llms.txt)**）をビルド時に自動生成しています。コーディング支援 AI へのコンテキスト投入にそのまま利用できます。

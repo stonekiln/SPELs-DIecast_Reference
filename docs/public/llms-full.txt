@@ -131,7 +131,7 @@ flowchart TB
 | `G-07` | **[Lifetimes & Pooling](/lifetimes-and-pooling)** | 7段階同期フェーズ、`LifetimePool`、`UsageLifetime`、`EndRequest` vs `DestroyRequest`、親子返却契約 |
 | `G-08` | **[Input System Integration](/input-system)** | Map 貸出・排他・優先順位・押下フィルタ・UI ゲート・`.inputactions` からのコード生成 |
 | `G-09` | **[Diagnostics & Guards](/diagnostics)** | `MoldBaker`、入れ子 Mold 禁止（`0.6.0`）、`PlacedMoldChecker`（`0.6.1`）、再生/ビルド前ガード、エラー対処表 |
-| `G-10` | **[Public API & Migration](/api-and-changelog)** | 深さ2公開型リファレンス一覧、`0.1.0`〜`0.6.1+` 変更履歴と破壊的変更の移行表 |
+| `G-10` | **[Public API & Migration](/api-and-changelog)** | 深さ2公開型リファレンス一覧、`0.1.0`〜`1.0.0` 変更履歴と破壊的変更の移行表 |
 
 ::: info AI・LLM 向け単一テキスト版
 日本語全10ページ（`G-01`〜`G-10`）を単一のプレーンテキストに統合した **[`llms-full.txt`](/llms-full.txt)**（および索引 **[`llms.txt`](/llms.txt)**）をビルド時に自動生成しています。コーディング支援 AI へのコンテキスト投入にそのまま利用できます。
@@ -170,18 +170,19 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started
 
 ## 1. UPM でのインストール（`Packages/manifest.json`）
 
-`VContainer` と `R3` を OpenUPM から自動解決するため、プロジェクトの `Packages/manifest.json` に **`scopedRegistries`** と **`com.stonekiln.spels-diecast` の Git URL** を追記します。
+標準の導入方法は **OpenUPM** です。プロジェクトの `Packages/manifest.json` に、OpenUPM の **`scopedRegistries`** と **`com.stonekiln.spels-diecast` の版** を追記します。`VContainer` と `R3` も、同じレジストリから自動解決されます。
 
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=Packages/com.stonekiln.spels-diecast#0.6.1"
+    "com.stonekiln.spels-diecast": "1.0.0"
   },
   "scopedRegistries": [
     {
       "name": "OpenUPM",
       "url": "https://package.openupm.com",
       "scopes": [
+        "com.stonekiln",
         "org.nuget",
         "jp.hadashikick.vcontainer",
         "com.cysharp"
@@ -191,21 +192,32 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started
 }
 ```
 
-- リポジトリ `stonekiln/SPELs-DIecast` は Public のため認証設定なしで取得できます。
+- `com.stonekiln` のスコープは `SPELs-DIecast` 自体用、`org.nuget`（`R3`）・`jp.hadashikick.vcontainer`・`com.cysharp` は依存用です。
+- Unity Editor では、**Edit > Project Settings > Package Manager** の Scoped Registries に同じ内容を登録し、**Window > Package Manager > Packages: My Registries** から `SPELs-DIecast` を Install しても導入できます。
+- OpenUPM を使えない場合は、Git URL でも導入できます（下記）。
+
+### Git URL から導入する
+
+```json
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=Packages/com.stonekiln.spels-diecast#1.0.0"
+```
+
+- リポジトリ `stonekiln/SPELs-DIecast` は Public のため認証設定なしで取得できます。`scopedRegistries` は上と同じもの（`com.stonekiln` は不要）が要ります。
 - `?path=Packages/com.stonekiln.spels-diecast#<tag>`（先頭スラッシュ付きの `?path=/Packages/com.stonekiln.spels-diecast#<tag>` も同様に有効）でパッケージディレクトリとバージョンタグを指定します。
-- `scopedRegistries` を先に保存していれば、Unity Editor の **Window > Package Manager > `+` > Install package from git URL...** に同じ Git URL を貼り付けて導入することもできます。
+- **Window > Package Manager > `+` > Install package from git URL...** に同じ Git URL を貼り付けて導入することもできます。
 
-### タグ固定と更新手順
+### 参照先の選び方と更新手順
 
-本番開発や再現性が必要な環境では、URL 末尾の `#` 以降に **`#0.6.1` のようなリリース版タグを固定することを推奨**します。
+本番開発や再現性が必要な環境では、**版を固定すること（OpenUPM の `"1.0.0"`、または Git URL の `#1.0.0`）を推奨**します。
 
 | 指定方法 | 例 | 特徴と更新方法 |
 |---|---|---|
-| **タグ固定（推奨）** | `#0.6.1` | 意図しない破壊的変更を防ぎ、チーム全員で同一版を再現できる。更新時は `manifest.json` のタグ番号を書き換える。 |
+| **OpenUPM（推奨）** | `"1.0.0"` | 版が固定され、チーム全員で同一版を再現できる。新しい版が出ると **Packages: My Registries** に表示され、**Update** で更新できる。 |
+| **Git URL のタグ固定** | `#1.0.0` | OpenUPM を使えないときの代替。更新時は `manifest.json` のタグ番号を書き換える。 |
 | **ブランチ指定** | `#main` | Unity が初回解決時のコミットハッシュを `Packages/packages-lock.json` に固定するため、自動で追従し続けるわけではない。更新時は Package Manager から Update するか、`packages-lock.json` の該当ブロックを削除して再解決させる。 |
 | **コミット固定** | `#cc5c909` | 特定コミットの検証・不具合再現用。 |
 
-バージョンを更新した際、事前生成データの保存形式が変わる版（「再ベイクが必要」と記載された版、例: `0.3.0` や `0.5.0`）を跨いだ場合は、対象シーンを開いてメニューの **SPELs-DIecast > Rebuild open scenes** を実行し、更新された Prefab・カタログ・シーンを保存してコミットしてください。
+バージョンを更新した際、事前生成データの再生成が要る版（「再生成が必要」「再ベイクが必要」と記載された版、例: `0.3.0` や `0.5.0`）を跨いだ場合は、対象シーンを開いてメニューの **SPELs-DIecast > Rebuild open scenes** を実行し、更新された Prefab・カタログ・シーンを保存してコミットしてください。
 
 ---
 
@@ -1817,7 +1829,7 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog
 
 # Public API & Migration（公開API一覧・変更履歴・移行ガイド）
 
-このページでは、利用者がコード上で直接扱う **深さ2公開名前空間（`DIecast.<機能群>`）の全公開型・主要シグネチャ一覧**、内部下位名前空間（深さ3〜4）の対応表、および **`0.1.0`〜`0.6.1` の変更履歴と破壊的変更の移行表** をまとめます。
+このページでは、利用者がコード上で直接扱う **深さ2公開名前空間（`DIecast.<機能群>`）の全公開型・主要シグネチャ一覧**、内部下位名前空間（深さ3〜4）の対応表、および **`0.1.0`〜`1.0.0` の変更履歴と破壊的変更の移行表** をまとめます。
 
 ---
 
@@ -1951,6 +1963,7 @@ builder.Register().Inject(out Func<..., TResult> spawnDelegate);
 
 | 跨ぐバージョン | 必要な移行対応 | `MoldMetadata` 保存形式 |
 |---|---|---|
+| **`0.6.1` → `1.0.0`** | 対応不要（コードは `0.6.1` から変更なし）。`OpenUPM` から導入する場合は、`manifest.json` の依存を Git URL から `"com.stonekiln.spels-diecast": "1.0.0"` に変え、`scopedRegistries` の `scopes` に `com.stonekiln` を足す。 | `5`（再生成不要） |
 | **`0.5.x` → `0.6.0` / `0.6.1`** | `Mold` Prefab 内に別の `Mold` を Prefab 入れ子にしている箇所があれば、サブ Prefab を `PrefabRoot` 外へ移動するか独立した `Mold` として分離する。また非シリアライズ引数を持つ `Mold` がシーンに誤配置されていれば `PlacedMoldChecker`（`0.6.1`）のエラーに従い `Factory` 生成へ切り替える。 | `5` |
 | **`0.4.x` → `0.5.0`** | 上表の Factory / `EndRequest` 書き換え後、`FactoryType` 文字列更新のため **SPELs-DIecast > Rebuild open scenes** で再ベイクして保存する。 | `5`（要再ベイク） |
 | **`0.3.0` → `0.3.1`** | `ProjectSettings/SPELs-DIecast.json` 未設定時の既定フォルダが `Assets/SPELs-DIecast/Prefabs` から **`Assets/DIecastMolds`** へ変更。既存フォルダを `.meta` ごと `Assets/DIecastMolds` へ移動するか、Project Settings で旧パスを明示指定する。 | `5` |
@@ -1959,7 +1972,10 @@ builder.Register().Inject(out Func<..., TResult> spawnDelegate);
 
 ---
 
-## 3. バージョン別変更履歴（`0.1.0` 〜 `0.6.1`）
+## 3. バージョン別変更履歴（`0.1.0` 〜 `1.0.0`）
+
+### `1.0.0`
+- **正式版**: コードは `0.6.1` から変更なし（保存形式 `5` のまま、再生成不要）。`OpenUPM`（`com.stonekiln.spels-diecast`）から導入でき、Package Manager の My Registries で版の一覧と更新を扱える。ドキュメントの主をこのリファレンスサイトにし、`package.json` の `documentationUrl` から開ける。`1.0.0` 以降は、互換を壊す変更で major、機能の追加で minor、修正で patch を上げる。
 
 ### `0.6.1`
 - **シーン配置 `Mold` の非シリアライズ引数即時検査（`PlacedMoldChecker`）を追加**: Unity がシリアライズできない型の `[MoldArgument]` を持つ `Mold` をシーンへ置いた時点で Console にエラーを出力（クリックで該当オブジェクトを選択、同一エラーの重複連投を抑制）。`MoldMetadata` Inspector にも配置インスタンス側はエラー、Prefab アセット側は「Factory 専用」の案内を表示。
