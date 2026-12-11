@@ -6,6 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const docsDir = path.join(rootDir, 'docs');
 const publicDir = path.join(docsDir, 'public');
+export const AI_CONTEXT_DIR = path.join(rootDir, 'ai-context');
 
 export const JA_PAGES = [
   { id: 'G-01', route: '/', file: 'index.md', title: 'Overview（概要・全体アーキテクチャ）' },
@@ -30,6 +31,42 @@ function stripFrontmatter(raw) {
     return normalized.trim();
   }
   return normalized.slice(endIdx + 5).trim();
+}
+
+function stripHtmlComments(text) {
+  return text.replace(/<!--[\s\S]*?-->/g, '').trim();
+}
+
+/**
+ * VitePress 非公開の ai-context/ 配下から AI 向け補足ファイルを収集する。
+ * - README.md および '_' で始まるファイルは管理用・テンプレート扱いとして除外
+ * - frontmatter と HTML コメントを除いた実質本文が空のファイルはノイズ防止のため除外
+ */
+export function loadAiContextEntries() {
+  if (!fs.existsSync(AI_CONTEXT_DIR)) {
+    return [];
+  }
+  const entries = [];
+  const names = fs
+    .readdirSync(AI_CONTEXT_DIR, { withFileTypes: true })
+    .filter((d) => d.isFile())
+    .map((d) => d.name)
+    .filter((name) => (name.endsWith('.md') || name.endsWith('.txt')) && name.toLowerCase() !== 'readme.md' && !name.startsWith('_'))
+    .sort((a, b) => a.localeCompare(b, 'en'));
+
+  for (const name of names) {
+    const filePath = path.join(AI_CONTEXT_DIR, name);
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const body = stripFrontmatter(raw);
+    const effective = stripHtmlComments(body);
+    if (!effective) {
+      continue;
+    }
+    const headingMatch = effective.match(/^#\s+(.+)$/m);
+    const title = headingMatch ? headingMatch[1].trim() : name;
+    entries.push({ name, filePath, title, body: effective });
+  }
+  return entries;
 }
 
 function main() {
@@ -58,6 +95,33 @@ function main() {
     );
   }
 
+  const aiEntries = loadAiContextEntries();
+  for (const [idx, entry] of aiEntries.entries()) {
+    const id = `AI-${String(idx + 1).padStart(2, '0')}`;
+    sections.push(
+      [
+        '================================================================================',
+        `[${id}] ${entry.title}`,
+        `Source: ai-context/${entry.name} (llms-full.txt only / excluded from site HTML & search)`,
+        '================================================================================',
+        '',
+        entry.body,
+      ].join('\n')
+    );
+  }
+
+  const tocLines = [
+    '## 収録ページ目次（G-01 〜 G-10）',
+    ...JA_PAGES.map((p) => `- \`${p.id}\` \`${p.route}\` — ${p.title}`),
+  ];
+  if (aiEntries.length > 0) {
+    tocLines.push('', '## AI向け補足コンテキスト（サイト非公開・llms-full.txt 専用）');
+    aiEntries.forEach((entry, idx) => {
+      const id = `AI-${String(idx + 1).padStart(2, '0')}`;
+      tocLines.push(`- \`${id}\` \`ai-context/${entry.name}\` — ${entry.title}`);
+    });
+  }
+
   const header = [
     '# SPELs-DIecast リファレンス（日本語全ページ統合版 / llms-full.txt）',
     '',
@@ -68,8 +132,7 @@ function main() {
     `- Reference Site: ${baseUrl}/`,
     '- License: MIT',
     '',
-    '## 収録ページ目次（G-01 〜 G-10）',
-    ...JA_PAGES.map((p) => `- \`${p.id}\` \`${p.route}\` — ${p.title}`),
+    ...tocLines,
     '',
   ].join('\n');
 
@@ -89,7 +152,9 @@ function main() {
   ].join('\n');
   fs.writeFileSync(path.join(publicDir, 'llms.txt'), indexText, 'utf8');
 
-  console.log(`[generate-llms-txt] Generated docs/public/llms-full.txt (${Buffer.byteLength(fullText, 'utf8')} bytes) and docs/public/llms.txt`);
+  console.log(
+    `[generate-llms-txt] Generated docs/public/llms-full.txt (${Buffer.byteLength(fullText, 'utf8')} bytes, ai-context=${aiEntries.length}) and docs/public/llms.txt`
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -142,7 +142,6 @@ export default defineConfig({
           { text: 'Input System', link: '/input-system' },
           { text: '診断・ガード', link: '/diagnostics' },
           { text: 'API・移行', link: '/api-and-changelog' },
-          { text: 'llms-full.txt', link: `${BASE}llms-full.txt`, target: '_blank' },
         ],
         sidebar: [
           {
@@ -186,7 +185,7 @@ export default defineConfig({
         returnToTopLabel: 'ページ先頭へ戻る',
         langMenuLabel: '言語を切り替え',
         footer: {
-          message: 'Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+)',
+          message: `Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+) · AI向けテキスト: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
           copyright: 'Copyright © stonekiln',
         },
       },
@@ -202,7 +201,6 @@ export default defineConfig({
         nav: [
           { text: 'Home (EN)', link: '/en/' },
           { text: '日本語版リファレンス (Full Docs)', link: '/' },
-          { text: 'llms-full.txt (JA)', link: `${BASE}llms-full.txt`, target: '_blank' },
         ],
         sidebar: [
           {
@@ -231,7 +229,7 @@ export default defineConfig({
         },
         langMenuLabel: 'Change language',
         footer: {
-          message: 'Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+)',
+          message: `Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+) · For AI / LLMs: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt (JA)</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
           copyright: 'Copyright © stonekiln',
         },
       },

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import MiniSearch from 'minisearch';
-import { JA_PAGES } from './generate-llms-txt.mjs';
+import { JA_PAGES, loadAiContextEntries } from './generate-llms-txt.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -241,6 +241,66 @@ async function main() {
         if (re.test(content)) {
           errors.push(`Deprecated pre-0.5.0 API found in active guide docs/${relMd}: matched ${re}`);
         }
+      }
+    }
+
+    // Mermaid sequenceDiagram syntax hazard guard: '#' starts an inline comment and ';' terminates statements
+    for (const blockMatch of content.matchAll(/```mermaid\r?\n([\s\S]*?)```/g)) {
+      const lines = blockMatch[1].split(/\r?\n/);
+      const firstLine = (lines.find((l) => l.trim().length > 0) || '').trim();
+      if (!firstLine.startsWith('sequenceDiagram')) {
+        continue;
+      }
+      lines.forEach((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('%%')) {
+          return;
+        }
+        if (trimmed.includes('#')) {
+          errors.push(`Mermaid sequenceDiagram contains '#' (truncates text in Mermaid lexer) in docs/${relMd}: "${trimmed}"`);
+        }
+        const withoutEntities = trimmed.replace(/&[a-zA-Z0-9#]+;/g, '');
+        if (withoutEntities.includes(';')) {
+          errors.push(`Mermaid sequenceDiagram contains ';' (truncates text in Mermaid lexer) in docs/${relMd} line ${idx + 1}: "${trimmed}"`);
+        }
+      });
+    }
+  }
+
+  // 4b. Verify llms-full.txt is absent from top nav and present in footer, and ai-context/ is excluded from VitePress HTML
+  for (const landingRel of ['index.html', 'en/index.html']) {
+    const landingPath = path.join(distDir, landingRel);
+    if (!fs.existsSync(landingPath)) {
+      continue;
+    }
+    const landingHtml = fs.readFileSync(landingPath, 'utf8');
+    const navMatch = landingHtml.match(/<nav[^>]*class="[^"]*VPNavBarMenu[^"]*"[^>]*>[\s\S]*?<\/nav>/);
+    if (navMatch && navMatch[0].includes('llms-full.txt')) {
+      errors.push(`Top nav must not contain llms-full.txt link (${landingRel})`);
+    }
+    const footerMatches = [...landingHtml.matchAll(/<footer[^>]*class="[^"]*(?:VPFooter|diecast-doc-footer)[^"]*"[^>]*>[\s\S]*?<\/footer>/g)];
+    if (!footerMatches.some((m) => m[0].includes(`${BASE_PREFIX}llms-full.txt`))) {
+      errors.push(`Footer is missing ${BASE_PREFIX}llms-full.txt link (${landingRel})`);
+    }
+  }
+
+  for (const htmlFile of htmlFiles) {
+    const relHtml = path.relative(distDir, htmlFile);
+    if (relHtml.startsWith('ai-context')) {
+      errors.push(`ai-context file leaked into built HTML output: ${relHtml}`);
+    }
+  }
+
+  const aiEntries = loadAiContextEntries();
+  for (const entry of aiEntries) {
+    for (const bad of forbiddenContamination) {
+      if (entry.body.includes(bad)) {
+        errors.push(`Experiment contamination guard failed in ai-context/${entry.name}: found '${bad}'`);
+      }
+    }
+    for (const ng of forbiddenSsotTerms) {
+      if (entry.body.includes(ng)) {
+        errors.push(`SSOT forbidden term guard failed in ai-context/${entry.name}: found '${ng}'`);
       }
     }
   }
