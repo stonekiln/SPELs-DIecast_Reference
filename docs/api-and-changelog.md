@@ -5,7 +5,7 @@ description: 深さ2公開名前空間の全公開型・主要シグネチャ一
 
 # Public API & Migration（公開API一覧・変更履歴・移行ガイド）
 
-このページでは、利用者がコード上で直接扱う **深さ2公開名前空間（`DIecast.<機能群>`）の全公開型・主要シグネチャ一覧**、内部下位名前空間（深さ3〜4）の対応表、および **`0.1.0`〜`0.6.1` の変更履歴と破壊的変更の移行表** をまとめます。
+このページでは、利用者がコード上で直接扱う **深さ2公開名前空間（`DIecast.<機能群>`）の全公開型・主要シグネチャ一覧**、内部下位名前空間（深さ3〜4）の対応表、および **`0.1.0`〜`1.0.0` の変更履歴と破壊的変更の移行表** をまとめます。
 
 ---
 
@@ -139,6 +139,7 @@ builder.Register().Inject(out Func<..., TResult> spawnDelegate);
 
 | 跨ぐバージョン | 必要な移行対応 | `MoldMetadata` 保存形式 |
 |---|---|---|
+| **`0.6.1` → `1.0.0`** | 対応不要（コードは `0.6.1` から変更なし）。`OpenUPM` から導入する場合は、`manifest.json` の依存を Git URL から `"com.stonekiln.spels-diecast": "1.0.0"` に変え、`scopedRegistries` の `scopes` に `com.stonekiln` を足す。 | `5`（再生成不要） |
 | **`0.5.x` → `0.6.0` / `0.6.1`** | `Mold` Prefab 内に別の `Mold` を Prefab 入れ子にしている箇所があれば、サブ Prefab を `PrefabRoot` 外へ移動するか独立した `Mold` として分離する。また非シリアライズ引数を持つ `Mold` がシーンに誤配置されていれば `PlacedMoldChecker`（`0.6.1`）のエラーに従い `Factory` 生成へ切り替える。 | `5` |
 | **`0.4.x` → `0.5.0`** | 上表の Factory / `EndRequest` 書き換え後、`FactoryType` 文字列更新のため **SPELs-DIecast > Rebuild open scenes** で再ベイクして保存する。 | `5`（要再ベイク） |
 | **`0.3.0` → `0.3.1`** | `ProjectSettings/SPELs-DIecast.json` 未設定時の既定フォルダが `Assets/SPELs-DIecast/Prefabs` から **`Assets/DIecastMolds`** へ変更。既存フォルダを `.meta` ごと `Assets/DIecastMolds` へ移動するか、Project Settings で旧パスを明示指定する。 | `5` |
@@ -147,7 +148,10 @@ builder.Register().Inject(out Func<..., TResult> spawnDelegate);
 
 ---
 
-## 3. バージョン別変更履歴（`0.1.0` 〜 `0.6.1`）
+## 3. バージョン別変更履歴（`0.1.0` 〜 `1.0.0`）
+
+### `1.0.0`
+- **正式版**: コードは `0.6.1` から変更なし（保存形式 `5` のまま、再生成不要）。`OpenUPM`（`com.stonekiln.spels-diecast`）から導入でき、Package Manager の My Registries で版の一覧と更新を扱える。ドキュメントの主をこのリファレンスサイトにし、`package.json` の `documentationUrl` から開ける。`1.0.0` 以降は、互換を壊す変更で major、機能の追加で minor、修正で patch を上げる。
 
 ### `0.6.1`
 - **シーン配置 `Mold` の非シリアライズ引数即時検査（`PlacedMoldChecker`）を追加**: Unity がシリアライズできない型の `[MoldArgument]` を持つ `Mold` をシーンへ置いた時点で Console にエラーを出力（クリックで該当オブジェクトを選択、同一エラーの重複連投を抑制）。`MoldMetadata` Inspector にも配置インスタンス側はエラー、Prefab アセット側は「Factory 専用」の案内を表示。
