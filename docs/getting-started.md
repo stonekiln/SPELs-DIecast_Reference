@@ -221,7 +221,7 @@ namespace DIecast.Samples.Basic
 
 1. Mold 配置フォルダ（既定: `Assets/DIecastMolds`）配下に `Samples/Hello.prefab` を作成します（フルパス: `Assets/DIecastMolds/Samples/Hello.prefab`）。
 2. `Hello.prefab` の子に空の `GameObject` を作成し、`HelloGreeter` コンポーネントをアタッチして保存します。
-3. Prefab インポート時の自動処理（または **SPELs-DIecast > Rebuild open scenes**）により、`Hello.prefab` のルートに `MoldMetadata` が自動付与されます。`Hello.prefab` のルートを選択し、`MoldMetadata` の **スコープ型** プルダウンから `HelloLifetime` を選択して保存します。
+3. Prefab インポート時の自動処理（または **SPELs-DIecast > Rebuild open scenes**）により、`Hello.prefab` のルートに `MoldMetadata` が自動付与されます。`Hello.prefab` のルートを選択し、`MoldMetadata` の **Scope type**（スコープ型）プルダウンから `HelloLifetime` を選択して保存します。
 4. シーンを作成して保存し、シーン内の空の `GameObject` に `HelloSpawner` をアタッチしてシーンを保存します。
 5. **Play** ボタンを押すと、再生直前にシーンのカタログ生成と静的検証が自動実行され、Console に `Hello, SPELs-DIecast` と出力されます。
 
