@@ -5,10 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 既定は読み取りだけ。Pages への書き込みと OIDC は、公開する deploy ジョブにだけ与える
+# （build ジョブは npm の依存を実行するので、公開の権限を持たせない）。
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -39,6 +39,9 @@ jobs:
           path: docs/.vitepress/dist
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
