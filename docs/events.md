@@ -1,39 +1,27 @@
 ---
 title: Events & EventHub（型付きイベント通信とHub検査）
-description: DIecast.Events の EventObject record、EventPort<T>、EventExchanger<TReq, TRes>、[EventHub] による寿命整合・循環依存検査の詳細仕様。
+description: EventPort<T>（単方向）と EventExchanger<TReq, TRes>（要求・応答）の使い分け、[EventHub] による一括登録と検査条件、IsExternalInit の注意。
 ---
 
 # Events & EventHub（型付きイベント通信とHub検査）
 
-`DIecast.Events` は、個体スコープ単位で分離された不変メッセージ（`EventObject` 派生 `record`）と R3 ストリーム（`EventPort<T>`）による疎結合なイベント通信、要求・応答パターン（`EventExchanger<TReq, TRes>`）、および複数通信路を束ねる `[EventHub]` の静的・登録時検証を提供する機能群です。
+`DIecast.Events` は、個体スコープごとに独立した型付きイベント通信を提供します。
 
----
-
-## 公開型一覧（`DIecast.Events` — コア通信）
-
-| 型名 | 種別 | 役割 |
+| パターン | 使う型 | 向いている場面 |
 |---|---|---|
-| `EventObject` | `abstract record` | すべてのイベントメッセージの基底 `record`。値の不変性と値等価性を保証する。 |
-| `RequestEvent` | `abstract record : EventObject` | 要求イベントの基底 `record`（`EventExchanger` の要求側型制約）。 |
-| `ResponseEvent` | `abstract record : EventObject` | 応答イベントの基底 `record`（`EventExchanger` の応答側型制約）。 |
-| `EventPort<T>` | `class : Subject<T>` | `T : EventObject` を流す R3 `Subject<T>` ベースの型付き通信路。スコープ単位で独立生成される。 |
-| `EventExchanger<TReq, TRes>` | `class`（`[EventHub]`） | `EventPort<TReq>`（`Request`）と `EventPort<TRes>`（`Response`）を対にした要求・応答 Hub。 |
-| `EventExchangerObservable<TReq, TRes>` | `class` | `Subscribe(Func<TReq, TRes>)` で要求に対する応答関数を1行で接続するラッパー。 |
-| `EventHubAttribute` | `sealed class : Attribute` | 複数の `EventPort<T>` や下位 Hub を束ねるクラス/`record` に付与し、`RegisterEventHub<THub>()` による一括登録と検査を有効化する。 |
-| `BuilderExtensions` | `static class` | `IContainerBuilder` に対する `RegisterEvent<TEvent>()` および `RegisterEventHub<THub>()` 拡張メソッド。 |
-| `EventBusExtensions` | `static class` | `Observable<TReq>.Switch<TReq, TRes>(Subject<TRes>)` 拡張メソッド。 |
-
-*(※ `com.unity.inputsystem` 導入時に有効化される Input System 連携の公開型も同じく `DIecast.Events` 名前空間に所属します。詳細は **[Input System Integration](/input-system)** を参照してください。)*
+| **単方向通知** | `EventPort<T>`（`T : EventObject`） | 状態変化・ボタン押下・終了要求など、送りっぱなしの通知 |
+| **要求・応答** | `EventExchanger<TReq, TRes>` | 在庫確認・計算依頼など、要求に対する結果を受け取りたいとき |
+| **複数ポートの集約** | `[EventHub]` 付与クラス / `record` | 関連する 2 つ以上の `EventPort` や下位 Hub を 1 行でまとめて登録・注入したいとき |
 
 ---
 
-## 1. `EventObject` record と `EventPort<T>`（単方向通知）
+## 1. 単方向通知：`EventObject` と `EventPort<T>`
 
-### C# `record` の標準サポート（`IsExternalInit` 同梱）
+すべてのイベントは `EventObject` を継承する `record` として定義します（※`record` は値等価性を持ちますが、内部に `List<T>` 等の参照型メンバーを持たせると内容自体は可変になり得るため、イベントには不変値を持たせることを推奨します）。
 
-Unity 標準のクラスライブラリには C# の `record` や `init` アクセサに必要な `System.Runtime.CompilerServices.IsExternalInit` が含まれていませんが、**`DIecast.Runtime` が公開ポリフィルとして `IsExternalInit` を定義しています**。そのため、利用者のプロジェクト側でポリフィルを自前定義することなく、そのまま `record` でイベントを記述できます。
-
-### 定義・登録・送受信の基本パターン
+::: tip C# `record` と `IsExternalInit` の重複エラー注意
+`DIecast.Runtime` は `System.Runtime.CompilerServices.IsExternalInit` を同梱しているため、通常は自前定義なしで `record` を使えます。ただし、**プロジェクト内や他パッケージに同名の `public` 定義がすでにあるとコンパイル競合（`CS0433` 等）が起きる**ため、競合時はプロジェクト側の重複定義を削除してください。
+:::
 
 ```csharp
 using DIecast.Events;
@@ -46,10 +34,8 @@ using VContainer.Unity;
 
 namespace MyApp.Counters
 {
-    // 1. EventObject を継承する不変 record として定義する
     public sealed record CountChangedEvent(int CurrentValue) : EventObject;
 
-    // 2. IInstaller でスコープに EventPort<CountChangedEvent> を登録する
     public sealed class CounterEventInstaller : IInstaller
     {
         public void Install(IContainerBuilder builder)
@@ -58,7 +44,6 @@ namespace MyApp.Counters
         }
     }
 
-    // 3. 送信側・受信側とも EventPort<T> を注入して使う
     public sealed class CounterLogListener : MonoBehaviour, ISubscriberComponent
     {
         EventPort<CountChangedEvent> countChanged;
@@ -84,16 +69,14 @@ namespace MyApp.Counters
 }
 ```
 
-- **個体スコープ分離**: `CounterEventInstaller` をある `Mold` の `LifetimeObject` に `Install` した場合、`EventPort<CountChangedEvent>` はその個体のコンテナごとに独立したインスタンス（既定 `VContainer.Lifetime.Singleton`＝そのスコープ内で1つ）として生成されます。同じ `Mold` から100個の個体を生成しても、他の個体へイベントが漏れることはありません。
-- **親子スコープ間通信**: 親スコープに登録した `EventPort<T>` は子スコープの部品からもそのまま `resolver.Inject(out port)` で解決できるため、子から親（または同じ親を持つ兄弟間）への通知にも同じ仕組みを使えます。
+- **個体スコープ分離**: 個体の `LifetimeObject` へ登録した `EventPort<T>` はその個体のコンテナごとに独立生成されるため、同じ `Mold` から複数個体を生成しても互いに混線しません。
+- **親子スコープ間通信**: 親スコープへ登録した `EventPort<T>` は子スコープの部品からもそのまま注入できます。
 
 ---
 
-## 2. `EventExchanger<TReq, TRes>` と `Switch`（要求・応答）
+## 2. 要求・応答：`EventExchanger<TReq, TRes>` と `Switch`
 
-「要求イベントを投げて、応答イベントで計算結果や成否を受け取る」という双方向通信には、要求用の `RequestEvent` と応答用の `ResponseEvent` をペアにした **`EventExchanger<TReq, TRes>`** を使います。
-
-`EventExchanger<TReq, TRes>` 自体に `[EventHub]` 属性が付いているため、`builder.RegisterEventHub<EventExchanger<TReq, TRes>>()` を1行呼ぶだけで、`Request` ポート・`Response` ポート・Exchanger 本体がまとめて登録されます。
+`RequestEvent` と `ResponseEvent` を対にした `EventExchanger<TReq, TRes>` を使うと、要求と応答の 2 ポートを `builder.RegisterEventHub<EventExchanger<TReq, TRes>>()` の 1 行で登録できます。
 
 ```csharp
 using DIecast.Events;
@@ -106,8 +89,8 @@ using VContainer.Unity;
 
 namespace MyApp.Validation
 {
-    public sealed record QuotaCheckRequest(int RequestedAmount) : RequestEvent;
-    public sealed record QuotaCheckResponse(bool Approved, int Remaining) : ResponseEvent;
+    public sealed record QuotaCheckRequest(int RequestId, int RequestedAmount) : RequestEvent;
+    public sealed record QuotaCheckResponse(int RequestId, bool Approved, int Remaining) : ResponseEvent;
 
     public sealed class QuotaInstaller : IInstaller
     {
@@ -117,7 +100,7 @@ namespace MyApp.Validation
         }
     }
 
-    // 応答側（ハンドラ）: AsObservable().Subscribe(req => res) で簡潔に応答を返す
+    // 応答側: Subscribe で Request を購読して Response を返す
     public sealed class QuotaServiceComponent : MonoBehaviour, ISubscriberComponent
     {
         [SerializeField] int limit = 10;
@@ -136,13 +119,13 @@ namespace MyApp.Validation
                 {
                     bool ok = req.RequestedAmount <= limit;
                     int rem = ok ? limit - req.RequestedAmount : limit;
-                    return new QuotaCheckResponse(ok, rem);
+                    return new QuotaCheckResponse(req.RequestId, ok, rem);
                 })
                 .AddTo(context.Lifetime);
         }
     }
 
-    // 要求側（クライアント）: Response を購読し、Request.OnNext で要求を発行する
+    // 要求側: Response を購読しておき、Subscribed 以降（応答側も購読済み）に Request を発行する
     public sealed class QuotaRequesterComponent : MonoBehaviour, ISubscriberComponent
     {
         EventExchanger<QuotaCheckRequest, QuotaCheckResponse> quotaExchanger;
@@ -155,37 +138,46 @@ namespace MyApp.Validation
         public void Subscribe(SubscriptionContext context)
         {
             quotaExchanger.Response
-                .Subscribe(res => Debug.Log($"Approved={res.Approved}, Remaining={res.Remaining}"))
+                .Subscribe(res => Debug.Log($"Id={res.RequestId}, Approved={res.Approved}, Remaining={res.Remaining}"))
                 .AddTo(context.Lifetime);
-        }
 
-        public void RequestQuota(int amount)
-        {
-            quotaExchanger.Request.OnNext(new QuotaCheckRequest(amount));
+            context.Subscribed.Subscribe(() =>
+            {
+                quotaExchanger.Request.OnNext(new QuotaCheckRequest(1, 4));
+            });
         }
     }
 }
 ```
 
-### R3 演算子を挟んで応答する `Switch` 拡張メソッド
+::: warning `EventExchanger` の共有ポート契約（複数要求・並行呼び出し時の注意）
+- `Request` と `Response` は同一スコープ内の**共有ポート**であり、呼び出し元と応答の 1 対 1 の自動対応付けは組み込まれていません。
+- 複数の要求元が並行して使う場合は、上の例のように **`RequestId` 等の相関 ID をイベントへ含めて応答側で返す**設計にしてください。
+- 応答側が購読していない状態で `Request.OnNext` を呼んでも例外にならず応答が返らないだけになります。初期要求は必ず `context.Subscribed` 以降に発行してください。
+:::
 
-要求ストリームに対して `Where` などの R3 フィルタリングを行ってから応答ポートへ流したい場合は、`EventBusExtensions.Switch` を使えます。
+### R3 演算子を挟む `Switch` 拡張メソッド
+
+要求ストリームをフィルタリングしてから応答へ流す場合は `EventBusExtensions.Switch` を使います。
 
 ```csharp
 quotaExchanger.Request
     .Where(req => req.RequestedAmount > 0)
     .Switch(quotaExchanger.Response)
-    .Subscribe(req => new QuotaCheckResponse(req.RequestedAmount <= limit, limit))
+    .Subscribe(req =>
+    {
+        bool ok = req.RequestedAmount <= limit;
+        int rem = ok ? limit - req.RequestedAmount : limit;
+        return new QuotaCheckResponse(req.RequestId, ok, rem);
+    })
     .AddTo(context.Lifetime);
 ```
 
 ---
 
-## 3. `[EventHub]` による複数通信路の集約と静的・登録時検査
+## 3. ポートが増えたら `[EventHub]` で束ねる
 
-機能が増えると、1つの部品に `EventPort<A>`、`EventPort<B>`、`EventPort<C>`…と個別のポートを何個も注入するコードは煩雑になり、`RegisterEvent` の登録漏れも起きやすくなります。
-
-関連する複数の通信路（2つ以上の `EventPort<T>` または下位の `[EventHub]`）を1つのクラスまたはプライマリコンストラクタ付き `record` にまとめ、**`[EventHub]`** 属性を付けることで、`builder.RegisterEventHub<THub>()` 1行で依存ポートごと一括登録できます。
+関連する 2 つ以上の `EventPort<T>` や下位 `[EventHub]` を 1 つのクラス / `record` にまとめ、`[EventHub]` を付けて `builder.RegisterEventHub<THub>()` で一括登録できます。
 
 ```csharp
 using DIecast.Events;
@@ -199,7 +191,6 @@ namespace MyApp.DocumentEditor
     public sealed record ExportRequest(string Format) : RequestEvent;
     public sealed record ExportResponse(bool Succeeded) : ResponseEvent;
 
-    // EventPort と入れ子の EventHub (EventExchanger) を1つに束ねる
     [EventHub]
     public sealed record DocumentEventHub(
         EventPort<DocumentSavedEvent> Saved,
@@ -210,30 +201,32 @@ namespace MyApp.DocumentEditor
     {
         public void Install(IContainerBuilder builder)
         {
-            // Saved, DirtyChanged, Export (および Request/Response) がすべて一括で検証・登録される
+            // Saved, DirtyChanged, Export (Request/Response 含む) を一括検証・登録
             builder.RegisterEventHub<DocumentEventHub>();
         }
     }
 }
 ```
 
-### `EventHubRegistrationPlan` と `EventHubMetadata` の検査仕様
+### `[EventHub]` でエラーになる条件
 
-`RegisterEventHub<THub>()` の実行時（および Player ビルド時の `EventHubLinkerProcessor` による IL2CPP `link.xml` 生成時）、フレームワークは以下の整合性検査を自動実行し、違反があれば部分登録を行わず即座に例外で中断します。
+検査は **①型構造・循環・深さ上限の検査**（登録時と Player ビルド時の `link.xml` 生成時の両方で実施）と、**②同一 `IContainerBuilder` 内の寿命競合検査**（`RegisterEventHub` 呼び出し時のみ、その Builder の登録状態に対して実施）に分かれています。異常がある場合は部分登録せず例外で中断します。
 
 ```mermaid
-flowchart LR
-    Start["RegisterEventHub&lt;THub&gt;()"] --> Meta["EventHubMetadata 構造検査\n具象型・[Inject]一意・引数2個以上・全引数Port/Hub"]
-    Meta --> Plan["EventHubRegistrationPlan DFS走査\n循環依存検出・入れ子深さ上限(8段)検査"]
-    Plan --> Life["Lifetime 整合性・冪等重複検査\n同一Builder内の寿命衝突を事前検証"]
-    Life --> Commit["一括コンテナ登録\n(異常時は1件も登録せず中断)"]
+flowchart TB
+    Start["RegisterEventHub&lt;THub&gt;()"]
+    Struct["1. 型構造・循環・深さ検査\n(ビルド時にも実施)"]
+    Life["2. Builder 単位の寿命整合・冪等重複排除\n(登録時のみ実施)"]
+    Commit["3. 一括コンテナ登録\n(異常時は1件も登録せず中断)"]
+
+    Start --> Struct --> Life --> Commit
 ```
 
-| 検査項目 | 契約・エラーとなる条件 |
+| 項目 | エラーになる条件 |
 |---|---|
-| **対象型の要件** | `[EventHub]` が付いた非 `abstract` クラス（`record` クラスを含む）であること。`[Inject]` 付きコンストラクタは高々1つまで。 |
-| **最小束ね数（2引数以上）** | 選択されたコンストラクタと基底型を含む `[Inject]` インスタンスメソッドの **合計引数数が2つ以上** であること（1つ以下の場合は単一 `EventPort<T>` を直接使います）。 |
-| **注入可能型の制限** | Hub が受け取るすべての引数は **`EventPort<T>` または別の `[EventHub]` 付与クラス** のみ（一般のサービスクラスを Hub に混ぜることはできません）。 |
-| **循環依存の検出** | 入れ子 Hub 間に `HubA → HubB → HubA` のような循環参照がある場合、依存経路を含むエラーメッセージを出して中断します。 |
-| **入れ子深さ上限** | 入れ子 Hub の階層が **8段以上** に達した場合は異常な構成として中断します。 |
-| **寿命（`VContainer.Lifetime`）整合と冪等性** | `[EventHub(Lifetime.Singleton)]`（既定は `Singleton`）で寿命を指定できます。同じ `IContainerBuilder` に対して同一の `EventPort<T>` や Hub が複数経路から登録された場合、**同じ `Lifetime` であれば自動的に重複排除（冪等）** され、**異なる `Lifetime`（例: `Singleton` と `Transient`）が衝突した場合は両方の登録元を示して例外を送出** します。 |
+| **対象型** | `abstract` クラス、または `[Inject]` コンストラクタが 2 つ以上ある場合。 |
+| **最小束ね数** | 選択コンストラクタと `[Inject]` メソッドの **合計引数が 1 つ以下** の場合（1 ポートだけなら `RegisterEvent<T>()` を使う）。 |
+| **引数の型** | `EventPort<T>` と別 `[EventHub]` 以外の一般クラスを混ぜた場合。 |
+| **循環依存** | `HubA → HubB → HubA` のような循環参照がある場合（依存経路つきで中断）。 |
+| **入れ子深さ上限** | **ルートを含めて 8 個の Hub** を超える深さ（経路上に 8 Hub ある状態で次の Hub を訪問）に達した場合（通常の設計では到達しません）。 |
+| **寿命（`VContainer.Lifetime`）衝突** | 同一 `IContainerBuilder` 内で同じ `EventPort<T>` / Hub が異なる `Lifetime`（例: `Singleton` と `Transient`）で二重登録された場合。同じ `Lifetime` であれば冪等に重複排除されます。 |

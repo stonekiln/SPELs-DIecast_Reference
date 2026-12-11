@@ -1,56 +1,67 @@
 ---
 title: Prefabs, Molds & Preview（Mold・Factory・表示プレビュー）
-description: DIecast.Prefabs の MoldMetadata、[MoldArgument]、ILifetimeSpawner、Factory / PooledFactory、シーン直接配置 Mold、ViewBinding Editor プレビューの詳細仕様。
+description: Factory / PooledFactory / シーン直接配置の選び方、[MoldArgument] の契約、ViewBinding による Editor 表示プレビュー、MoldObjects.Load。
 ---
 
 # Prefabs, Molds & Preview（Mold・Factory・表示プレビュー）
 
-`DIecast.Prefabs` は、パラメータ注入前の抽象化プレハブ（**`Mold`**）に対してスコープ型と引数契約を事前定義し、`Factory<TDelegate>` / `PooledFactory<TDelegate>` による型安全な動的生成、シーン直接配置、および `ViewBinding` による Editor 表示プレビューを提供する機能群です。
+`DIecast.Prefabs` では、Prefab を型付き引数付きの鋳型（`Mold`）として扱い、**毎回生成（`Factory`）・プール再利用（`PooledFactory`）・シーン直接配置** の 3 パターンと Editor 表示プレビューを提供します。
 
 ---
 
-## 公開型一覧（`DIecast.Prefabs`）
+## どの作り方を選ぶか（3パターンの選択表）
 
-| 型名 | 種別 | 役割 |
-|---|---|---|
-| `MoldAttribute` | `sealed class : Attribute` | `ILifetimeSpawner` 実装クラスの Factory フィールドに付与し、`PrefabRoot` からの拡張子なし論理パス（`[Mold("Folder/Name")]`）を関連付ける。 |
-| `MoldArgumentAttribute` | `sealed class : Attribute` | `LifetimeObject` 派生クラスに付与し、生成時またはシーン配置時に受け取る引数の型（`[MoldArgument(typeof(T))]`、0〜3個）を宣言する。 |
-| `ILifetimeSpawner` | `interface` | `Mold` から子スコープ個体を生成する `MonoBehaviour` が実装するインターフェース。`SpawnConfigure(SpawnerBuilder)` で Factory をバインドする。 |
-| `SpawnerBuilder` | `sealed class` | `SpawnConfigure` に渡されるビルダ。`Register()`（または移行用の `Register(GameObject)`）で `SpawnerInjector` を返す。 |
-| `Factory<TDelegate>` | `sealed class` | 非プールの生成ファクトリ。`Spawn` プロパティ（`TDelegate` 型）を呼び出すたびに新規個体を生成し、使用終了（`EndRequest`）時に破棄する。 |
-| `PooledFactory<TDelegate>` | `sealed class` | プール再利用付きの生成ファクトリ。`Spawn` で待機個体を再利用（無ければ新規作成）し、使用終了（`EndRequest`）時に自動でプールへ返却する。 |
-| `IMoldFactory` | `interface` | `Factory<TDelegate>` と `PooledFactory<TDelegate>` の共通マーカーインターフェース。 |
-| `MoldObjects` | `static class` | 現在読み込まれているシーンの `PrefabCatalog` から、論理パスに対応する元 Prefab の `GameObject` 資産参照を同期取得（`Load(string path)`）する。 |
+| やりたいこと | 使う手段 | 引数の渡し方 | 終了（`EndRequest`）時の挙動 |
+|---|---|---|---|
+| **必要なときだけ作り、終わったら破棄する**（確認ダイアログ等） | `Factory<TDelegate>` | `factory.Spawn(arg1, ...)`（非シリアライズ型も可） | `GameObject` ごと `Destroy` |
+| **何度も出し入れして再利用する**（通知バナー・アイテム・敵等） | `PooledFactory<TDelegate>` | `pool.Spawn(arg1, ...)`（非シリアライズ型も可） | 非表示にしてプールへ返却（2回目以降は `Instantiate`/`Build` なし） |
+| **シーンに最初から定位置で置く**（HUD 基盤・ステージ管理等） | シーン直接配置 `Mold` | シーン上の `MoldMetadata` Inspector で入力（シリアライズ型のみ） | `Destroy`（プールされない） |
 
-*(下位名前空間 `DIecast.Prefabs.Spawning` の `SpawnerInjector`、`DIecast.Prefabs.Molds` の `MoldMetadata` / `MoldSceneBootstrap`、`DIecast.Prefabs.Catalogs` の `PrefabCatalog` / `MoldPath` はフレームワークが管理し、利用者が直接型名を書く必要はありません。)*
+※生成された個体内の部品は、自分がどの手段で作られたかを知る必要はありません。終了するときは常に `hub.End.OnNext(new EndRequest())` を送るだけです。
 
 ---
 
-## 1. `MoldMetadata` と `[MoldArgument]` の契約
+## 1. 動く1セットで見る：Mold 定義 → Factory 生成 → ViewBinding プレビュー
 
-`Mold` 配置フォルダ（既定: `Assets/DIecastMolds`）配下に置かれたすべての Prefab には、Editor の事前生成によってルートの `GameObject` に **`MoldMetadata`** コンポーネントが自動付与されます。
+同じ `BannerContent` 引数型を使って、**Mold のスコープ型・View 部品・Spawner・`Func` 戻り値付きダイアログ** まで 1 続きで動作する構成です。
 
-### スコープ型の設定
+### ① 引数型・スコープ型・View 部品（`Notices/Banner.prefab`）
 
-1. `LifetimeObject` を継承したスコープ型クラスを定義します（**Prefab 内に `LifetimeObject` コンポーネントを直接アタッチしてはいけません**）。
-2. Prefab ルートの `MoldMetadata` Inspector にある **スコープ型** プルダウンから、対象の `LifetimeObject` 派生クラスを選択します。
-3. スコープ型は生成側（Spawner）ではなく **`Mold` 側（`MoldMetadata`）が単一の正本として保持** します。
-
-### `[MoldArgument(typeof(T))]` による引数宣言
-
-生成時に外部から注入するパラメータがある場合、スコープ型クラスに `[MoldArgument(typeof(T))]` を0〜3個宣言します。
+1. `Assets/DIecastMolds/Notices/Banner.prefab` を作成します。
+2. ルートの `MoldMetadata` のスコープ型で `NoticeBannerLifetime` を選びます。
+3. 子に `NoticeBannerView` と任意の UI 部品を付けます（MonoBehaviour は 1 クラス 1 ファイルに分けます）。
 
 ```csharp
+// NoticeTypes.cs
+using System;
+using UnityEngine;
+
+namespace MyApp.Notices
+{
+    [Serializable]
+    public struct BannerContent
+    {
+        public string Title;
+        public Color AccentColor;
+    }
+
+    // Func 戻り値で呼び出し元へ返すハンドル例（別 Mold の子スコープに登録して返す）
+    public sealed class NoticeDialogHandle
+    {
+        public string DialogId { get; }
+        public NoticeDialogHandle(string dialogId) => DialogId = dialogId;
+    }
+}
+```
+
+```csharp
+// NoticeBannerLifetime.cs
 using DIecast.Prefabs;
 using DIecast.Scopes;
 
 namespace MyApp.Notices
 {
-    public sealed record NoticePayload(string Header, string Body);
-    public sealed record NoticeTheme(int AccentCode);
-
-    [MoldArgument(typeof(NoticePayload))]
-    [MoldArgument(typeof(NoticeTheme))]
+    [MoldArgument(typeof(BannerContent))]
     public sealed class NoticeBannerLifetime : LifetimeObject
     {
         protected override void Install(ContainerInstaller installer)
@@ -65,23 +76,41 @@ namespace MyApp.Notices
 }
 ```
 
-#### `[MoldArgument]` の検証ルール
+```csharp
+// NoticeBannerView.cs
+using DIecast.Lifetimes;
+using DIecast.Scopes;
+using UnityEngine;
 
-- **引数個数**: **0〜3個**（4個以上の値を渡したい場合は、意味のある `record` や `readonly struct` にまとめて渡します）。
-- **型の重複禁止**: DI コンテナ内で型ごとに解決するため、**同じ型を複数回宣言すること（例: `int` を2つ）はできません**。意味ごとの専用型で包んでください。
-- **予約型の禁止**: `LifetimeArguments` と `LifecycleEventHub` はフレームワーク管理用のため引数に指定できません。
-- **Factory との集合照合**: `MoldBaker` が、`[MoldArgument]` で宣言された型の集合と、`[Mold]` 付き Factory デリゲートの引数型の集合（`Func` の戻り値型を除く）が過不足なく一致するかを静的に検査します（宣言順とデリゲート引数順が異なっていても型集合が一致していれば解決されます）。
-- **シリアライズ可否と配置制限**: `Factory` / `PooledFactory` 専用で生成する `Mold` には、インターフェースや C# `record` など **Unity がシリアライズできない実行時型も自由に宣言できます**。一方、シーンに直接配置する `Mold` の引数はすべて Unity Inspector でシリアライズ可能な型である必要があります（違反時は配置時点で `PlacedMoldChecker` がエラーを通知します）。
+namespace MyApp.Notices
+{
+    public sealed class NoticeBannerView : MonoBehaviour, IInjectable, IViewBindable
+    {
+        BannerContent content;
 
----
+        public void Injection(InjectableResolver resolver)
+        {
+            resolver.Inject(out content);
+        }
 
-## 2. `ILifetimeSpawner` と `Factory` / `PooledFactory`
+        // 実行時の表示更新と Editor プレビューを1つの定義で兼用する
+        public ViewBinding View => ViewBinding.Of(
+            source: () => content,
+            update: value =>
+            {
+                // TMP_Text や任意の UI へ反映する
+                Debug.Log($"[Banner] {value.Title} ({value.AccentColor})");
+            });
+    }
+}
+```
 
-動的に `Mold` を生成する `MonoBehaviour` は **`ILifetimeSpawner`** を実装します（シーン直下のオブジェクトでも、他の `Mold` の内部部品でも実装可能です）。
+### ② `ILifetimeSpawner` と `Factory` / `PooledFactory`
 
-### プールの有無はフィールドの型で決まる（`0.5.0+` 契約）
+プールの有無はフィールドの型（`Factory` か `PooledFactory` か）で決まります。`Notices/ModalDialog.prefab` 側は `[MoldArgument(typeof(BannerContent))]` を持ち、子スコープの `Install` で `builder.RegisterInstance(new NoticeDialogHandle("modal"))` のように `NoticeDialogHandle` を登録しておきます。
 
 ```csharp
+// NoticeDirector.cs（シーンまたは親 Mold の部品として配置）
 using System;
 using DIecast.Prefabs;
 using UnityEngine;
@@ -90,13 +119,13 @@ namespace MyApp.Notices
 {
     public sealed class NoticeDirector : MonoBehaviour, ILifetimeSpawner
     {
-        // 非プール: Spawn のたびに生成し、EndRequest で Destroy される
+        // 非プール: Spawn のたびに新規生成し、子スコープから解決した NoticeDialogHandle を返す
         [Mold("Notices/ModalDialog")]
-        Factory<Func<NoticePayload, NoticeDialogHandle>> dialogFactory;
+        Factory<Func<BannerContent, NoticeDialogHandle>> dialogFactory;
 
-        // プール再利用: EndRequest でプールへ返却され、次回の Spawn で再利用される
+        // プール再利用: maxRetained は待機個体の上限（既定 64、1 以上必須）
         [Mold("Notices/Banner")]
-        PooledFactory<Action<NoticePayload, NoticeTheme>> bannerPool;
+        PooledFactory<Action<BannerContent>> bannerPool;
 
         public void SpawnConfigure(SpawnerBuilder builder)
         {
@@ -104,22 +133,25 @@ namespace MyApp.Notices
             builder.Register().Inject(out bannerPool, maxRetained: 32);
         }
 
-        public void ShowNotice(NoticePayload payload, NoticeTheme theme)
+        public void ShowBanner(string title, Color color)
         {
-            bannerPool.Spawn(payload, theme);
+            bannerPool.Spawn(new BannerContent { Title = title, AccentColor = color });
         }
 
-        public NoticeDialogHandle OpenModal(NoticePayload payload)
+        public NoticeDialogHandle OpenModal(BannerContent content)
         {
-            return dialogFactory.Spawn(payload);
+            return dialogFactory.Spawn(content);
         }
     }
 }
 ```
 
-### `TDelegate` に指定できるデリゲート型
+### `[MoldArgument]` と `TDelegate` の契約ルール
 
-`Factory<TDelegate>` および `PooledFactory<TDelegate>` の型引数 `TDelegate` には、標準の **`Action` 系（戻り値なし）** または **`Func` 系（生成した子スコープから解決した値を1つ返す）** の0〜3引数を指定します（独自定義の `delegate` 型はエラーになります）。
+- **引数個数**: **0〜3 個**（4 個以上は `record` / `struct` にまとめる）。
+- **同型の重複禁止**: DI コンテナ内で型ごとに解決するため、同じ型（例: `int` 2 個）は指定できません。意味ごとの型で包みます。
+- **予約型**: `LifetimeArguments` と `LifecycleEventHub` は指定不可。
+- **型集合の照合**: `[MoldArgument]` の型集合と `Factory` デリゲート引数の型集合は Rebuild・Play 前・ビルド前に一致検査されます（順番違いは許容）。
 
 | 引数個数 | 戻り値なし（`Action` 系） | 戻り値あり（`Func` 系） |
 |---|---|---|
@@ -128,128 +160,58 @@ namespace MyApp.Notices
 | **2引数** | `Action<T1, T2>` | `Func<T1, T2, TResult>` |
 | **3引数** | `Action<T1, T2, T3>` | `Func<T1, T2, T3, TResult>` |
 
-- **`Func<..., TResult>` の戻り値解決**: 子スコープの使用開始フェーズ（7段階）が完了した直後に、子スコープの DI コンテナから `Resolve<TResult>()` で解決されたインスタンスが返ります（`Register` で登録した `MonoBehaviour` や、`Install` で登録したサービス、`LifecycleEventHub` などを取得できます）。万一 `TResult` がコンテナに未登録で解決に失敗した場合は、生成した個体に自動で `DestroyRequest` が送られてリークを防いだうえで例外が送出されます。
-- **`maxRetained`（最大保持数）**: `PooledFactory<TDelegate>` の `Inject` では `maxRetained`（既定値: `SpawnerInjector.DefaultMaxRetained = 64`、`1` 以上必須）を指定できます。プール待機数が上限を超えている状態で返却された余剰個体は自動的に `Destroy` されます。
-- **生成される個体側の透過性**: 生成された個体の中の部品は、自分が `Factory`・`PooledFactory`・シーン直接配置のどれで作られたかを知る必要がありません。使用を終えるときは常に `LifecycleEventHub.End` へ `new EndRequest()` を送るだけで、`PooledFactory` 由来ならプール返却、それ以外なら破棄が自動選択されます。
-
-### 同じ Spawner 内に同一型の Factory フィールドが複数ある場合
-
-1つの `ILifetimeSpawner` クラスに **まったく同じ閉じた型（例: `PooledFactory<Action<NoticePayload>>` が2つ）** のフィールドを複数持つ場合は、`Inject` の `fieldName` 引数に `nameof(フィールド名)` を渡して対応先を明示します。
+- **`Func` の戻り値**: 7 段階の使用開始完了直後に子スコープから `Resolve<TResult>()` されます。未登録で失敗した場合は生成個体が自動破棄され例外が送出されます。
+- **同じ Spawner 内に同一型の Factory フィールドが複数ある場合**: `Inject` の第2引数に `nameof(フィールド名)` を渡して区別します。
 
 ```csharp
-[Mold("Notices/InfoToast")]
-PooledFactory<Action<NoticePayload>> infoToast;
-
-[Mold("Notices/WarningToast")]
-PooledFactory<Action<NoticePayload>> warningToast;
+[Mold("Notices/InfoBanner")] PooledFactory<Action<BannerContent>> infoBanner;
+[Mold("Notices/WarnBanner")] PooledFactory<Action<BannerContent>> warnBanner;
 
 public void SpawnConfigure(SpawnerBuilder builder)
 {
-    builder.Register().Inject(out infoToast, nameof(infoToast), maxRetained: 16);
-    builder.Register().Inject(out warningToast, nameof(warningToast), maxRetained: 8);
+    builder.Register().Inject(out infoBanner, nameof(infoBanner), maxRetained: 16);
+    builder.Register().Inject(out warnBanner, nameof(warnBanner), maxRetained: 8);
 }
 ```
 
 ---
 
-## 3. シーン直接配置 `Mold`（Placed Molds）
+## 2. シーン直接配置 `Mold`（Placed Molds）
 
-画面レイアウトの固定領域やステージ基盤のように、シーン読み込み時から定位置に1つ存在する `Mold` は、Spawner を書かずに **Prefab をそのままシーン階層へドラッグ＆ドロップして配置** できます。
+固定レイアウト画面やステージ基盤は、Spawner を書かず Prefab を直接シーンへ配置できます。
 
 ```mermaid
-flowchart LR
-    Scene["シーン読み込み\nMoldSceneBootstrap.Awake"] --> Root["RootLifetimeScope 構築"]
+flowchart TB
+    Scene["シーン読み込み"] --> Root["RootLifetimeScope 自動構築"]
     Root --> P1["シーン直下の配置 Mold\n(親 = RootLifetimeScope)"]
     P1 --> P2["配置 Mold 配下に置いた別 Mold\n(親 = 最寄りの親配置 Mold)"]
 ```
 
-### シーン直接配置 `Mold` の規則
-
-1. **起動条件とスコープ階層**: シーン起動時に `activeInHierarchy == true` の配置 `Mold` がそのままの `Transform` 位置で起動します（非アクティブな配置 `Mold` は起動しません）。シーン直下なら `RootLifetimeScope` の子スコープ、別の配置 `Mold` の階層下なら最寄りの親配置 `Mold` の子スコープになります。
-2. **Inspector での引数入力**: シーン上に置いた `Mold` インスタンスの `MoldMetadata` にのみ **引数（置いた Mold の入力）** スロットが表示されます（Prefab アセット側では型一覧のみ表示され値入力はできません）。**すべての引数スロットを入力済みにしないと再生・ビルド前ガードで停止します**（数値の `0` や `false` を意図して渡す場合は左側のチェックボックスをオンにします）。
-3. **非シリアライズ引数型の配置禁止（`0.6.1` 即時検査）**: Unity がシリアライズできない引数型を持つ `Mold` は Factory 専用です。誤ってシーンに置くと、`PlacedMoldChecker` が配置時点で即座に Console エラーを出力します。
-4. **非プール・部品追加制限**: 配置 `Mold` はプールされず、`EndRequest` で破棄されます。また、シーン上のオーバーライドとして配置 `Mold` に後から `MonoBehaviour` を追加することはできません（元の `Mold` Prefab アセット側に追加してください）。
-5. **Prefab 内での `Mold` 入れ子との違い**: **Prefab アセットの内部** に別の `Mold` を入れ子配置することは禁止（`0.6.0`）ですが、**シーン階層上で** ある配置 `Mold` の子として別の独立した `Mold` を並べることは正式にサポートされています。
+1. **起動対象**: シーン起動時に `activeInHierarchy == true` の配置 `Mold` だけがそのままの `Transform` で起動します。
+2. **Inspector 引数入力**: シーン上の `MoldMetadata` に表示される入力スロットをすべて入力済みにします（数値 `0` や `false` を意図して渡す場合は左チェックをオン）。
+3. **非シリアライズ引数は配置不可**: C# `record` やインターフェース等の引数を持つ `Mold` は Factory 専用です。誤ってシーンへ置くと静止 0.3 秒後に Console エラーが出ます。
+4. **部品の追加禁止**: シーン側のオーバーライドとして `MonoBehaviour` を後から追加せず、元の `Mold` Prefab 側へ追加してください。
+5. **Prefab 内入れ子との違い**: Prefab アセット内部への別 `Mold` 入れ子は禁止ですが、シーン階層上で配置 `Mold` の子に別の配置 `Mold` を並べるのは正式対応です。
 
 ---
 
-## 4. `IViewBindable` / `ViewBinding` と Editor 表示プレビュー
+## 3. `ViewBinding` による Editor 表示プレビュー
 
-DI を使う設計では、実行時に値が注入されるまで UI テキストやアイコンが空欄・ダミー表示になりやすく、Prefab 編集時やシーンレイアウト時に完成後の見た目を確認しにくい課題があります。
+`IViewBindable` と `ViewBinding.Of(...)` を実装すると、実行時の表示更新と**再生なしの Editor プレビュー**を共通化できます。
 
-`DIecast.Lifetimes` の **`IViewBindable`** と **`ViewBinding.Of(...)`** を使うと、実行時の表示更新ロジック（第3・第4フェーズ）と **再生なしの Editor 表示プレビュー** を同じ1つの定義で両立できます。
-
-### `IViewBindable` の実装
-
-1〜3個のデータ取得デリゲート（`source` / `source1..3`）と、受け取った値を UI コンポーネントへ反映する `update` デリゲート（および任意で全部品更新後に呼ばれる `updated` コールバック）を `ViewBinding.Of` で記述します。
-
-```csharp
-using DIecast.Lifetimes;
-using DIecast.Scopes;
-using UnityEngine;
-using UnityEngine.UI;
-
-namespace MyApp.Notices
-{
-    [System.Serializable]
-    public struct BannerContent
-    {
-        public string Title;
-        public Color AccentColor;
-    }
-
-    public sealed class NoticeBannerView : MonoBehaviour, IInjectable, IViewBindable
-    {
-        [SerializeField] Text titleLabel;
-        [SerializeField] Image accentBar;
-
-        BannerContent content;
-
-        public void Injection(InjectableResolver resolver)
-        {
-            resolver.Inject(out content);
-        }
-
-        public ViewBinding View => ViewBinding.Of(
-            source: () => content,
-            update: value =>
-            {
-                if (titleLabel != null)
-                {
-                    titleLabel.text = value.Title;
-                }
-                if (accentBar != null)
-                {
-                    accentBar.color = value.AccentColor;
-                }
-            },
-            updated: () =>
-            {
-                // 同一スコープ内の全 View 更新が完了した直後（第4フェーズ）に呼ばれる（省略可）
-            });
-    }
-}
-```
-
-::: warning `IViewBindable` 実装時の重要ルール
-1. **`View` プロパティ取得時はデリゲートを組み立てるだけにする**: Editor ベイク時にも入力型抽出のため `View` プロパティが参照されます。DI されたフィールド（上の `content` など）には `View` ゲッター直下では触れず、必ず `source: () => ...` ラムダの中で読み取ってください。
-2. **`IViewUpdatable` との排他**: 1つの `MonoBehaviour` に `IViewBindable` と `IViewUpdatable` を同時に実装することはできません（事前生成でエラーになります）。また、`ViewBinding.Of` の入力型は Unity Inspector でシリアライズ可能な型（プリミティブ、`string`、`[Serializable]` 構造体/クラス、`UnityEngine.Object` 派生型など）にする必要があります。
+::: warning 実装時の 2 つの制約
+1. `View` ゲッター直下で DI フィールドを読まず、必ず `source: () => content` のラムダ内で読むこと（Editor 事前生成時にも型抽出のため `View` が参照されます）。
+2. 1 つの `MonoBehaviour` に `IViewBindable` と `IViewUpdatable` を併用しないこと。また `source` が返す型は Unity Inspector でシリアライズ可能な型にすること。
 :::
 
-### Prefab モード・シーンでのプレビュー操作
-
-- **Prefab モードでの単体プレビュー**:
-  1. 対象 `Mold` の Prefab を開き、ルートの `MoldMetadata` Inspector にある **表示入力** セクションを開きます（スコープ内の全 `IViewBindable` 部品の入力欄が一箇所に集約表示されます）。
-  2. 確認したいテスト値を入力し、**プレビュー表示** トグルをオンにします。
-  3. 元の Prefab を汚染しない一時複製（`HideAndDontSave`）が Scene ビュー上に描画され、値や階層を編集すると即座に再描画されます。Prefab 保存（Auto Save 含む）時は一時的に外れて保存直後に自動復帰し、再生やコンパイルの前に自動破棄されます。
-- **開いているシーンの配置 `Mold` 一括プレビュー**:
-  - メニューの **SPELs-DIecast > Preview > Show placed Molds in open scenes** で、開いているシーン内のすべての配置 `Mold` にプレビューを一括重畳できます（引数だけで依存が解決できる部品は配置 `Mold` に入力した実引数からそのまま描画されます）。
-  - 解除は **SPELs-DIecast > Preview > Hide all previews** を実行します。
+- **Prefab モードで確認**: Prefab を開き、ルートの `MoldMetadata` Inspector の **表示入力** へ値を入れて **プレビュー表示** をオンにします（元 Prefab を汚染しない一時複製が表示され、保存・再生・コンパイル時に自動で片付きます）。
+- **シーン配置 Mold を一括確認**: **SPELs-DIecast > Preview > Show placed Molds in open scenes**（解除は **Hide all previews**）。※Editor 表示プレビューの Inspector 実操作・Scene ビュー動作はプロジェクト環境差を含め確認を継続中です。
 
 ---
 
-## 5. 到達性カタログと `MoldObjects.Load`
+## 4. `MoldObjects.Load` と未登録パスの確認
 
-- **到達性カタログ（`PrefabCatalog`）**: 各シーンの事前生成時に、シーン上の Spawner と配置 `Mold` から `[Mold("...")]` 参照を辿って到達可能な `Mold` だけが `Assets/SPELs-DIecast/Generated/Catalog_<SceneGUID>.asset` に記録されます。メニューの **SPELs-DIecast > Mold catalog** ウィンドウで、全 `Mold` と各シーンカタログの依存経路（`<Source> → <Member>`）を一覧確認できます。
-- **加算シーン読み込み（Additive Scene Loading）**: 複数シーンを同時に読み込むと各シーンのカタログが統合されます。同一の論理パスが同じ Prefab を指していれば共存でき、アンロード時にはそのシーンの登録分だけが安全に解除されます。
-- **`MoldObjects.Load(string path)`**: 現在読み込まれているシーンのカタログから、論理パスに対応する元 Prefab の `GameObject` アセット参照を辞書検索で返します（`Instantiate` は行いません。また文字列呼び出しだけではビルド収集の起点にならないため、`[Mold]` で到達可能なパスに対して使用します）。
+`MoldObjects.Load("Notices/Banner")` は、現在読み込み中のシーンカタログから論理パスに対応する元 Prefab アセット参照を同期取得します（`Instantiate` は行いません）。
+
+- 文字列引数だけでは到達性収集の起点にならないため、`[Mold]` 経由で到達可能なパスに対して使います（加算シーン読み込み時は各シーンのカタログが統合されます）。
+- 未登録エラーが出た場合は、**SPELs-DIecast > Mold catalog** を開き、対象シーンのカタログに該当パスが載っているか、また `[Mold("...")]` のパス（拡張子なし・大文字小文字一致）を確認してください。

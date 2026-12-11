@@ -116,7 +116,7 @@ function renderDiagram() {
       const renderId = `mermaid-svg-${Math.random().toString(36).slice(2, 9)}-${currentSeq}`;
       const { svg } = await mermaid.render(renderId, source);
       if (currentSeq === renderSequence) {
-        svgHtml.value = svg;
+        svgHtml.value = enforceReadableMinWidth(svg);
         errorText.value = '';
       }
     } catch (err) {
@@ -124,6 +124,26 @@ function renderDiagram() {
         errorText.value = err instanceof Error ? err.message : String(err);
       }
     }
+  });
+}
+
+// 14px 基準フォントが縮小で 11px 未満に潰れないよう、viewBox 幅の 85% を min-width として
+// 確保する（本文幅に収まる図はそのまま、幅広図のみ .diecast-mermaid-box で横スクロール）。
+function enforceReadableMinWidth(svg: string): string {
+  const vbMatch = svg.match(/\bviewBox="[^"]*?\s+([\d.]+)\s+([\d.]+)"/);
+  if (!vbMatch) {
+    return svg;
+  }
+  const vbWidth = Number.parseFloat(vbMatch[1]);
+  if (!Number.isFinite(vbWidth) || vbWidth <= 0) {
+    return svg;
+  }
+  const minWidthPx = Math.round(vbWidth * 0.85);
+  return svg.replace(/<svg\b([^>]*)>/, (full, attrs) => {
+    if (/\bstyle="/.test(attrs)) {
+      return `<svg${attrs.replace(/\bstyle="([^"]*)"/, `style="$1; min-width: ${minWidthPx}px;"`)}>`;
+    }
+    return `<svg${attrs} style="min-width: ${minWidthPx}px;">`;
   });
 }
 

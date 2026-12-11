@@ -5,19 +5,20 @@ const BASE = '/SPELs-DIecast_Reference/';
 export default defineConfig({
   base: BASE,
   cleanUrls: true,
+  lastUpdated: true,
   title: 'SPELs-DIecast',
   description: 'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク 公式リファレンス',
 
   head: [
     ['meta', { name: 'theme-color', content: '#1d4ed8' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'SPELs-DIecast Reference (0.6.1+)' }],
+    ['meta', { property: 'og:title', content: 'SPELs-DIecast Reference (1.1+)' }],
     [
       'meta',
       {
         property: 'og:description',
         content:
-          'com.stonekiln.spels-diecast (0.6.1+) 公式技術リファレンス — Scopes / Prefabs / Events / Lifetimes',
+          'com.stonekiln.spels-diecast (1.1+) 公式技術リファレンス — Scopes / Prefabs / Events / Lifetimes',
       },
     ],
   ],
@@ -124,7 +125,7 @@ export default defineConfig({
       lang: 'ja',
       title: 'SPELs-DIecast',
       description:
-        'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク (0.6.1+)',
+        'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク (1.1+)',
       themeConfig: {
         nav: [
           { text: '概要', link: '/' },
@@ -185,7 +186,7 @@ export default defineConfig({
         returnToTopLabel: 'ページ先頭へ戻る',
         langMenuLabel: '言語を切り替え',
         footer: {
-          message: `Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+) · AI向けテキスト: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
+          message: `Released under the MIT License — com.stonekiln.spels-diecast (1.1+) · AI向けテキスト: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
           copyright: 'Copyright © stonekiln',
         },
       },
@@ -208,18 +209,18 @@ export default defineConfig({
             items: [{ text: 'Overview & Status', link: '/en/' }],
           },
           {
-            text: 'Japanese Reference (v0.6.1+ Complete)',
+            text: 'Japanese Reference (1.1+)',
             items: [
-              { text: 'G-01: Overview', link: '/' },
-              { text: 'G-02: Getting Started', link: '/getting-started' },
-              { text: 'G-03: Core Concepts', link: '/concepts' },
-              { text: 'G-04: Scopes & Ownership', link: '/scopes' },
-              { text: 'G-05: Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
-              { text: 'G-06: Events & EventHub', link: '/events' },
-              { text: 'G-07: Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
-              { text: 'G-08: Input System Integration', link: '/input-system' },
-              { text: 'G-09: Diagnostics & Guards', link: '/diagnostics' },
-              { text: 'G-10: Public API & Migration', link: '/api-and-changelog' },
+              { text: 'Overview', link: '/' },
+              { text: 'Getting Started', link: '/getting-started' },
+              { text: 'Core Concepts', link: '/concepts' },
+              { text: 'Scopes & Ownership', link: '/scopes' },
+              { text: 'Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
+              { text: 'Events & EventHub', link: '/events' },
+              { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
+              { text: 'Input System Integration', link: '/input-system' },
+              { text: 'Diagnostics & Guards', link: '/diagnostics' },
+              { text: 'Public API & Migration', link: '/api-and-changelog' },
             ],
           },
         ],
@@ -229,7 +230,7 @@ export default defineConfig({
         },
         langMenuLabel: 'Change language',
         footer: {
-          message: `Released under the MIT License — com.stonekiln.spels-diecast (0.6.1+) · For AI / LLMs: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt (JA)</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
+          message: `Released under the MIT License — com.stonekiln.spels-diecast (1.1+) · For AI / LLMs: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt (JA)</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
           copyright: 'Copyright © stonekiln',
         },
       },

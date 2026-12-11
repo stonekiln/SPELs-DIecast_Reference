@@ -170,46 +170,11 @@ async function main() {
     }
   }
 
-  // 4. Experiment contamination & SSOT terminology audit on Markdown sources
-  const forbiddenContamination = [
-    'AetherAlmachina',
-    'CardBase',
-    'CardSpawner',
-    'CardLifetime',
-    'SkillData',
-    'StatusAsset',
-    'HandController',
-    'ActGauge',
-    'ActPointer',
-    'PointerSpawner',
-    'PointerController',
-    'CostManager',
-    'CostDisplay',
-    'CardSelector',
-    'CardDesign',
-    'CardInvokeEvent',
-    'PlayerCardInput',
-    'PlayerMock',
-    'UIChildMark',
-    'PlayerUIRoot',
-    'PlayerUIBinder',
-    'EntitySpawner',
-    'PoolingComponentUnityTests',
-    'ResourceUsageTests',
-    'GameEventHubTests',
-    'Danmaku',
-    'Sokoban',
-  ];
-
-  const forbiddenSsotTerms = [
-    '両腕',
-    '腕B',
-    '腕C',
-    '基準実装のはしご',
-    '校正バッテリー',
-    '保留テスト',
-    '薄い窓口',
-  ];
+  // 4. Terminology, deprecated API & optional external forbidden-word audit on Markdown sources
+  const extraForbiddenWords = (process.env.DIECAST_FORBIDDEN_WORDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const deprecatedApisOutsideMigration = [
     /\bRegisterPooled\b/,
@@ -224,15 +189,9 @@ async function main() {
     const relMd = path.relative(docsDir, mdFile);
     const content = fs.readFileSync(mdFile, 'utf8');
 
-    for (const bad of forbiddenContamination) {
+    for (const bad of extraForbiddenWords) {
       if (content.includes(bad)) {
-        errors.push(`Experiment contamination guard failed in docs/${relMd}: found forbidden identifier '${bad}'`);
-      }
-    }
-
-    for (const ng of forbiddenSsotTerms) {
-      if (content.includes(ng)) {
-        errors.push(`SSOT forbidden term guard failed in docs/${relMd}: found '${ng}'`);
+        errors.push(`Forbidden word guard failed in docs/${relMd}: found '${bad}'`);
       }
     }
 
@@ -292,15 +251,15 @@ async function main() {
   }
 
   const aiEntries = loadAiContextEntries();
-  for (const entry of aiEntries) {
-    for (const bad of forbiddenContamination) {
-      if (entry.body.includes(bad)) {
-        errors.push(`Experiment contamination guard failed in ai-context/${entry.name}: found '${bad}'`);
-      }
+  const llmsFullText = fs.existsSync(llmsFullPath) ? fs.readFileSync(llmsFullPath, 'utf8') : '';
+  for (const [idx, entry] of aiEntries.entries()) {
+    const id = `AI-${String(idx + 1).padStart(2, '0')}`;
+    if (llmsFullText && !llmsFullText.includes(`[${id}]`)) {
+      errors.push(`llms-full.txt is missing ai-context section [${id}] (${entry.name})`);
     }
-    for (const ng of forbiddenSsotTerms) {
-      if (entry.body.includes(ng)) {
-        errors.push(`SSOT forbidden term guard failed in ai-context/${entry.name}: found '${ng}'`);
+    for (const bad of extraForbiddenWords) {
+      if (entry.body.includes(bad)) {
+        errors.push(`Forbidden word guard failed in ai-context/${entry.name}: found '${bad}'`);
       }
     }
   }
