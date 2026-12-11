@@ -1,6 +1,6 @@
 # SPELs-DIecast
 
-> Unity 6 (6000.3+) 向け、VContainer + R3 ベースの個体スコープ（Scopes）・抽象化プレハブ事前生成（Prefabs/Mold）・型付きイベント通信（Events）・貸出期間寿命とプーリング（Lifetimes）統合フレームワーク（`com.stonekiln.spels-diecast` 0.6.1+）。
+> Unity 6 (6000.3+) 向け、VContainer + R3 ベースの個体スコープ（Scopes）・抽象化プレハブ事前生成（Prefabs/Mold）・型付きイベント通信（Events）・貸出期間寿命とプーリング（Lifetimes）統合フレームワーク（`com.stonekiln.spels-diecast` 1.1+）。
 
 - [Full Japanese Reference (llms-full.txt)](https://stonekiln.github.io/SPELs-DIecast_Reference/llms-full.txt): 日本語リファレンス全10ページ（G-01〜G-10）の単一結合テキスト
 

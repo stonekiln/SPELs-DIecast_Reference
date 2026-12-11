@@ -1,68 +1,79 @@
 ---
 title: Diagnostics & Guards（事前生成・静的検査・エラー対処）
-description: MoldBaker、Prefab内Mold入れ子禁止（0.6.0）、PlacedMoldChecker（0.6.1）、MoldPlayGuard / MoldBuildGuard、エラーメッセージと対処法一覧。
+description: 症状別のエラー対処、PlacedMoldChecker（配置時検査）、Prefab内Mold入れ子禁止、Play/Buildガード、エラーメッセージ逆引き一覧。
 ---
 
 # Diagnostics & Guards（事前生成・静的検査・エラー対処）
 
-SPELs-DIecast は「実行時に初めて気づく設定漏れや型不一致をゼロにする」ことを目標に、**シーンへのオブジェクト配置時点・アセットインポート時点・再生開始直前・Player ビルド時** の多段ガードによって契約違反を静的に検出し、具体的な修正箇所を報告して停止します。
+SPELs-DIecast は、設定漏れや引数の型不一致を実行前に検出して Console やビルドエラーで停止します。
 
 ---
 
-## 1. 多段検証パイプラインの全体像
+## 症状から引く（まずここを確認）
+
+| いま起きている状況 | 最初に見る場所 |
+|---|---|
+| **シーンに Mold を置いたら Console に赤いエラーが出た** | [§3 シーン配置時の検査](#placed-mold-check) / [§5-C 配置 Mold エラー](#error-placed) |
+| **Play ボタンを押したのに再生がキャンセルされた** | Console のエラー文を [§5 エラー逆引き](#error-reference) で検索（`Reload Scene` 無効や引数未入力が多い） |
+| **Player ビルドが中断された** | **SPELs-DIecast > Rebuild open scenes** でシーンを保存し直したうえで [§5-D ビルドエラー](#error-build) を確認 |
+| **Prefab を保存したら入れ子エラーが出た** | [§2 Prefab 内での Mold 入れ子禁止](#nested-mold) |
+
+---
+
+## 1. いつ・どこで検査が走るか
+
+検査は単一の直列フローではなく、以下の 4 つの契機でそれぞれ実行されます。
 
 ```mermaid
-flowchart LR
-    S1["1. シーン配置・編集時 (0.3s)\nPlacedMoldChecker (0.6.1)\n非シリアライズ引数即時エラー"] --> S2["2. Prefab保存・再コンパイル時\nMoldAssetPostprocessor\nMoldBaker.RefreshPrefabs()"]
-    S2 --> S3["3. 手動再生成メニュー\nSPELs-DIecast >\nRebuild open scenes"]
-    S3 --> S4["4. Play Mode 開始直前\nMoldPlayGuard\nReload Scene検査 + 全検証"]
-    S4 --> S5["5. Player ビルド時\nMoldBuildGuard → LifetimeSceneProcessor\n→ EventHubLinkerProcessor (link.xml)"]
+flowchart TB
+    A["シーンに配置・編集後\n(最後の変更から 0.3秒以上静止後)\n非シリアライズ引数を Console 報告"]
+    B["Prefab 保存・再コンパイル時\nMoldMetadata 自動更新・入れ子検査"]
+    C["Play 開始直前\nReload Scene 確認 + Rebuild 自動実行\n(違反時は Play をキャンセル)"]
+    D["Player ビルド時\n全対象シーン照合 + EventHub 検証 + link.xml\n(違反時はビルド中断)"]
+
+    A -.-> C
+    B --> C
+    C --> D
 ```
 
-| 実行タイミング | 担当クラス | 検査・生成される内容 | 違反検出時の挙動 |
-|---|---|---|---|
-| **シーン配置・階層変更・Undo/Redo・シーンを開いた時・コンパイル後** | `PlacedMoldChecker`（`0.6.1`〜） | 開いているシーンに配置された `Mold` が非シリアライズ型の `[MoldArgument]` を持っていないか（または宣言不正がないか）を `0.3秒` デバウンスで即時確認。 | `Debug.LogError` を出力（クリックで該当オブジェクトを選択。修正後に再発するまで同一メッセージの連投を抑止）。 |
-| **Prefab インポート/移動/削除・スクリプト再コンパイル後** | `MoldAssetPostprocessor` → `MoldBaker.RefreshPrefabs()` | `PrefabRoot` 配下の全 `Mold` へ `MoldMetadata` を付与・更新し、入れ子 `Mold` 禁止・Factory 型契約・`[MoldArgument]`・`ViewBinding` 入力スロットをベイク。 | 例外を捕捉して Console に出力。 |
-| **手動メニュー実行** | `MoldBaker.RebuildOpenScenes()` | 全 `Mold` Prefab のベイクに加え、開いている保存済みシーンの到達カタログ（`Catalog_<SceneGUID>.asset`）と `[SPELs-DIecast] Scene Data` を再生成して保存。 | `BuildFailedException` / `InvalidOperationException` を送出。 |
-| **Play Mode 開始直前（`ExitingEditMode`）** | `MoldPlayGuard` | `Disable Scene Reload` が有効でないか確認したうえで `RebuildOpenScenes()` を自動実行。 | **Play Mode への遷移を自動キャンセル**（`EditorApplication.isPlaying = false`）し、エラーを Console に表示。 |
-| **Player ビルド開始時・各シーン処理時・UnityLinker 時** | `MoldBuildGuard` / `LifetimeSceneProcessor` / `EventHubLinkerProcessor` | 有効なビルド対象シーンの全カタログ検証、保存済みシーンとの配置 `Mold` 照合・スタンプ（`EditorOnly` 除外）、全 `[EventHub]` 型検証と IL2CPP 用 `link.xml` 自動出力。 | `BuildFailedException` で **Player ビルドを即座に中断**。 |
+| タイミング | 検査・生成される内容 | 違反時の挙動 |
+|---|---|---|
+| **シーン配置・階層変更・Undo/Redo・シーンを開いた時・コンパイル後** | 開いているシーンの配置 `Mold` に非シリアライズ型の `[MoldArgument]` や宣言不正がないか、**最後の変更から 0.3 秒以上の静止後**に検査（再生・コンパイル・ベイク中は待機）。 | `Debug.LogError` を出力（クリックで該当オブジェクトを選択。修正まで同一連投を抑止）。 |
+| **Prefab 保存・移動・削除・再コンパイル時** | `PrefabRoot` 配下の `MoldMetadata` を更新し、入れ子 `Mold` 禁止・Factory 契約・`[MoldArgument]`・`ViewBinding` を検査。 | 例外を Console に出力。 |
+| **手動メニュー（Rebuild open scenes）** | 全 `Mold` Prefab と開いている保存済みシーンの到達カタログ・`Scene Data` を再生成して保存。 | 例外で中断。 |
+| **Play 開始直前** | `Disable Scene Reload` が有効でないか確認し、`Rebuild open scenes` 相当を自動実行。 | **Play 遷移を自動キャンセル**してエラー表示。 |
+| **Player ビルド時** | ビルド対象シーンの全カタログ・配置 `Mold` 照合・`[EventHub]` 検証と IL2CPP 用 `link.xml` 生成を実行。 | **`BuildFailedException` でビルドを中断**。 |
 
-::: tip カスタムビルドスクリプトを使う場合の注意
-`EditorBuildSettings.scenes` に登録・有効化されていないシーンリストを独自の `BuildPipeline.BuildPlayer(BuildPlayerOptions)` スクリプトから直接ビルドする場合は、`BuildPlayer` を呼ぶ直前に **`MoldBaker.PrepareBuild(options.scenes)`** を呼び出してください。
+::: tip カスタムビルドスクリプトを使う場合
+`EditorBuildSettings.scenes` 以外のシーンを `BuildPipeline.BuildPlayer(BuildPlayerOptions)` で直接ビルドする場合は、直前に **`MoldBaker.PrepareBuild(options.scenes)`** を呼び出してください。
 :::
 
 ---
 
-## 2. Prefab 内での `Mold` 入れ子禁止（`0.6.0`）
+## 2. Prefab 内での `Mold` 入れ子禁止 {#nested-mold}
 
-`0.6.0` より、**`Mold`（`PrefabRoot` 配下の Prefab）の内部に、別の `Mold`（同じく `PrefabRoot` 配下を元アセットに持つ Prefab）を Prefab の入れ子（Nested Prefab）として配置すると、`MoldBaker` が `BuildFailedException` で停止します。**
+**`Mold`（`PrefabRoot` 配下の Prefab）の内部に、別の `Mold`（同じく `PrefabRoot` 配下を元アセットに持つ Prefab）を Prefab の入れ子（Nested Prefab）として配置すると、`BuildFailedException` で停止します。**
 
-### 禁止される理由
-
-1つの `Mold` は「単一の `LifetimeObject` スコープ」を表す単位です。Prefab の内部に別の `Mold` を入れ子にしてしまうと、子の `Mold` 内の部品が親スコープの部品として平坦化されてしまい、子自身のスコープや引数契約が構築されないまま静かに誤動作する原因になるためです。
-
-### 許可される構成と禁止される構成の境界
+1つの `Mold` は「単一の `LifetimeObject` スコープ」の単位です。Prefab 内に別の `Mold` を入れ子にすると、子側のスコープや引数契約が構築されず親スコープへ平坦化されてしまうため禁止されています。
 
 | 構成パターン | 判定 | 理由・代替手段 |
 |---|---|---|
-| `Mold` Prefab の中に **`PrefabRoot` の外にある通常 Prefab**（共通ボタンや装飾パーツ等）を入れ子にする | **許可** | 通常 Prefab は独自のスコープを持たない単なる部品階層として親 `Mold` に統合されるため問題ありません。 |
-| 通常 Prefab を仲介して、そのさらに内側に `PrefabRoot` 配下の `Mold` が入っている | **禁止（エラー）** | 中間 Prefab を経由していても元アセットが `PrefabRoot` 配下であれば検出されます。 |
-| `Mold` のルート自身が、別の `Mold` の **Prefab Variant** である | **許可** | ルート単体のスコープ派生として正当に扱われます。 |
-| **シーン階層上で**、配置した親 `Mold` の子階層に別の独立した `Mold` を配置する | **許可** | シーン上ではそれぞれ独立した親子 DI スコープとして正式に起動します。 |
+| `Mold` Prefab の中に **`PrefabRoot` 外の通常 Prefab**（共通ボタンや装飾パーツ等）を入れる | **許可** | 通常 Prefab は独自スコープを持たない部品階層として統合される。 |
+| 通常 Prefab を仲介して、その内側に `PrefabRoot` 配下の `Mold` が入っている | **禁止（エラー）** | 中間 Prefab 経由でも元アセットが `PrefabRoot` 配下なら検出される。 |
+| `Mold` ルート自身が別 `Mold` の **Prefab Variant** である | **許可** | ルート単体のスコープ派生として扱われる。 |
+| **シーン階層上で**、配置した親 `Mold` の子に別の独立した `Mold` を置く | **許可** | シーン上で独立した親子 DI スコープとして起動する。 |
 
-**修正方法**: 単なる見た目・部品共有用のサブ Prefab であれば `.meta` ごと `PrefabRoot`（既定 `Assets/DIecastMolds`）の外の通常フォルダへ移動してください。独立した DI スコープを持たせたい個体であれば、Prefab の入れ子から外し、シーン上で親子として並べるか親の `ILifetimeSpawner` から `Factory` / `PooledFactory` で生成してください。
+**修正方法**: 見た目・部品共有用のサブ Prefab であれば `.meta` ごと `PrefabRoot`（既定 `Assets/DIecastMolds`）の外へ移動してください。独立スコープを持たせたい場合は Prefab の入れ子から外し、シーン上で親子に並べるか親から `Factory` / `PooledFactory` で生成してください。
 
 ---
 
-## 3. シーン配置時点の非シリアライズ引数即時検査（`0.6.1` `PlacedMoldChecker`）
+## 3. シーン配置時の非シリアライズ引数検査 {#placed-mold-check}
 
-`Factory` / `PooledFactory` からコード経由で生成する `Mold` には、インターフェースや通常の C# `record`・クラスなど Unity Inspector がシリアライズできない型も `[MoldArgument]` に指定できます。しかし、そうした `Mold` をシーンへ直接ドラッグ＆ドロップして配置しても、Inspector 上で引数を入力・保存できないため起動できません。
+`Factory` / `PooledFactory` からコード経由で生成する `Mold` には、インターフェースや通常の C# `record`・クラスなど Unity Inspector がシリアライズできない型も `[MoldArgument]` に指定できます。こうした `Mold` は Inspector で引数を入力・保存できないためシーン直接配置には使えません。
 
-`0.6.1` で追加された **`PlacedMoldChecker`** により、Play ボタンやビルドを押すまで待つことなく、**シーンに置いたその瞬間（`0.3秒` 以内）に Console へエラーが出力** されます。
-
-- Console のエラー行をクリックすると、シーン内の該当する配置 `Mold` オブジェクトが直接選択されます。
-- `MoldMetadata` の Inspector 上でも、**シーンに置かれたインスタンス側にはエラー表示**、**Project ウィンドウの Prefab アセット側には「Factory 専用（シーンには配置不可）」の情報案内** が表示されます。
-- なお、「スコープ型がまだ未選択」「シリアライズ可能な引数スロットがまだ未入力」といった配置直後の作業途中の状態については、作業を邪魔しないよう配置時点では Console エラーを出さず、Inspector 上の案内と再生・ビルド前ガードで検査します。
+- シーンへ配置・編集し、**最後の変更から 0.3 秒以上の静止後**（再生・コンパイル・ベイク中は待機）に自動で検査され、非シリアライズ引数が含まれていると Console にエラーが出ます。
+- Console のエラー行をクリックすると該当オブジェクトが選択されます。`MoldMetadata` Inspector 側でも、シーンインスタンスにはエラー表示、Project の Prefab アセット側には「Factory 専用（シーン配置不可）」の案内が出ます。
+- 「スコープ型未選択」「シリアライズ可能引数の未入力」といった作業途中の状態では配置時の Console エラーを出さず、Play / ビルド前ガードで検査します。
 
 ---
 
@@ -80,7 +91,7 @@ flowchart LR
 
 ---
 
-## 5. エラーメッセージと対処法リファレンス
+## 5. エラーメッセージと対処法リファレンス {#error-reference}
 
 ### A. Spawner・`Factory`・`[Mold]` 宣言に関するエラー
 
@@ -107,21 +118,21 @@ flowchart LR
 | `大小文字だけ異なるMoldパスがあります` | `PrefabRoot` 内に大文字・小文字だけが異なる同名パスが存在する。 | OS 間の差異を防ぐため、一意なファイル・フォルダ名に整理してください。 |
 | `Missing ScriptがあるためMoldを生成できません` | Prefab またはシーン内に参照切れの `MonoBehaviour`（Missing Script）が残っている。 | Missing Script を削除または修復してください。 |
 
-### C. シーン直接配置 `Mold` に関するエラー
+### C. シーン直接配置 `Mold` に関するエラー {#error-placed}
 
 | 主なエラーメッセージ（要旨） | 原因 | 対処法 |
 |---|---|---|
-| `引数 <Type> は Unity でシリアライズできないので、この Mold はシーンに置けません` | 非シリアライズ型の `[MoldArgument]` を持つ Factory 専用 `Mold` をシーンに配置した（`0.6.1` 即時検査 / 再生・ビルド検査）。 | シーンから削除して `Factory` / `PooledFactory` で生成するか、引数を `[Serializable]` 型に変更してください。 |
+| `引数 <Type> は Unity でシリアライズできないので、この Mold はシーンに置けません` | 非シリアライズ型の `[MoldArgument]` を持つ Factory 専用 `Mold` をシーンに配置した（配置時検査 / 再生・ビルド検査）。 | シーンから削除して `Factory` / `PooledFactory` で生成するか、引数を `[Serializable]` 型に変更してください。 |
 | `配置した Mold のスコープ型が未設定です` | 配置元 Prefab の `MoldMetadata` でスコープ型が未選択。 | 元の Prefab アセット側でスコープ型を選択してください。 |
 | `配置した Mold の引数 <Type> が未入力です` | シーン上の配置 `Mold` の `MoldMetadata` 引数スロットに未入力項目がある。 | シーン上の配置 `Mold` を選択して全スロットに値を入力（`0` や `false` の場合は左チェックをオン）し、シーンを保存してください。 |
 | `配置した Mold の部品は元の Prefab に追加してください` | シーン上の配置 `Mold` インスタンスに対してシーンオーバーライドで `MonoBehaviour` を追加した。 | 追加したコンポーネントを元の `Mold` Prefab アセット側へ適用（Apply）または移動してください。 |
 
-### D. Play Mode・Player ビルド・全体設定に関するエラー
+### D. Play Mode・Player ビルド・全体設定に関するエラー {#error-build}
 
 | 主なエラーメッセージ（要旨） | 原因 | 対処法 |
 |---|---|---|
 | `SPELs-DIecastの起動にはReload Sceneが必要です` | **Enter Play Mode Settings** で `Reload Scene` が無効（`Disable Scene Reload`）になっている。 | **Edit > Project Settings > Editor** で `Reload Scene` を有効にしてください。 |
-| `VContainerSettingsのRootLifetimeScopeにSPELs-DIecastのRootLifetimeScopeが設定されています` | `VContainerSettings` アセットに `RootLifetimeScope` が手動設定されている。 | `VContainerSettings` の `Root Lifetime Scope` を `None`（空欄）に戻してください。 |
+| `VContainerSettingsのRootLifetimeScopeにSPELs-DIecastのRootLifetimeScopeが設定されています` | `VContainerSettings` アセットに SPELs の `RootLifetimeScope` が手動設定されている。 | `VContainerSettings` の `Root Lifetime Scope` 欄から SPELs の `RootLifetimeScope` を外してください。 |
 | `SPELs-DIecastを使うシーンを先に保存してください` | 未保存の新規シーン（Untitled）に配置 `Mold` や `ILifetimeSpawner` を置いたままベイク・再生した。 | シーンを `.unity` ファイルとして保存してから再生してください。 |
 | `シーンとカタログが一致しません` / `Mold の事前生成情報を Editor で再生成してください` | シーン変更後やバージョン更新後にカタログ・メタデータが古いままビルドされた。 | 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンとアセットを保存してください。 |
 | `EventHubの保持設定を生成できません: ...` | `[EventHub]` クラスに引数2個未満、非 `EventPort`/非 Hub 型の混入、循環依存、寿命衝突などの契約違反がある。 | エラー末尾の詳細に従い、該当 `[EventHub]` 型のコンストラクタ引数と `Lifetime` 設定を修正してください。 |

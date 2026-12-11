@@ -1,41 +1,24 @@
 ---
 title: Getting Started（導入手順と最小サンプル）
-description: Unity 6 (6000.3) への OpenUPM / Git URL 導入手順、scopedRegistries、R3.Unity の扱い、ProjectSettings、Basic サンプル。
+description: Unity 6 (6000.3+) への OpenUPM 導入（1.1+）、Git URL 代替、導入直後の確認事項、Basic サンプルの実行手順。
 ---
 
 # Getting Started（導入手順と最小サンプル）
 
-このページでは、新規または既存の **Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`0.6.1+`）を導入し、最小のスコープ・イベント・`Mold` 生成を動かすまでの手順を説明します。
+このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.1+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
 
 ---
 
-## 動作要件と依存パッケージ
+## 1. インストール（OpenUPM 標準）
 
-| 項目 | バージョン / パッケージID | 備考 |
-|---|---|---|
-| **Unity** | **`6000.3` 以降**（Unity 6） | `package.json` の最小対応バージョン |
-| **VContainer** | `jp.hadashikick.vcontainer`: **`1.18.0`** | OpenUPM（`scopedRegistries`）経由で自動解決 |
-| **R3 (Core)** | `org.nuget.r3`: **`1.3.1`** | OpenUPM（`scopedRegistries`）経由で自動解決 |
-| **Unity UI Module** | `com.unity.modules.ui`: **`1.0.0`** | Unity 標準組み込みモジュール |
-| **R3.Unity（任意）** | `com.cysharp.r3`（本体非依存） | **下記注記を参照（必要な場合のみ利用者が追加）** |
-| **Input System（任意）** | `com.unity.inputsystem`（`1.0.0+`） | 導入時のみ `DIECAST_INPUT_SYSTEM` 連携が有効化 |
+`SPELs-DIecast` 本体は **OpenUPM** から導入するのが標準です（依存する `VContainer 1.18.0` と `R3 1.3.1` も同じレジストリから自動解決されます）。
 
-::: warning `R3.Unity`（`com.cysharp.r3`）に関する重要な注意
-`SPELs-DIecast` 本体（`DIecast.Runtime`）は純粋な `org.nuget.r3` のみを使用しており、**`R3.Unity`（`com.cysharp.r3`）を依存関係に含めていません**。
-
-利用者側のコードで `Observable.EveryUpdate()`、Unity のフレーム・時間プロバイダ基準の `Observable.Interval` / `ThrottleFirst`、`ObservableEventTrigger`、`MonoBehaviour` 拡張などの **Unity 固有 R3 演算子を使う場合は、プロジェクト側で別途 `com.cysharp.r3` を追加してください**（OpenUPM の `com.cysharp` スコープ、または `https://github.com/Cysharp/R3.git?path=src/R3.Unity/Assets/R3.Unity`）。
-:::
-
----
-
-## 1. UPM でのインストール（`Packages/manifest.json`）
-
-標準の導入方法は **OpenUPM** です。プロジェクトの `Packages/manifest.json` に、OpenUPM の **`scopedRegistries`** と **`com.stonekiln.spels-diecast` の版** を追記します。`VContainer` と `R3` も、同じレジストリから自動解決されます。
+プロジェクトの `Packages/manifest.json` に、**既存の `dependencies` を残したまま** 以下を追記します。
 
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.0.0"
+    "com.stonekiln.spels-diecast": "1.1.1"
   },
   "scopedRegistries": [
     {
@@ -52,68 +35,71 @@ description: Unity 6 (6000.3) への OpenUPM / Git URL 導入手順、scopedRegi
 }
 ```
 
-- `com.stonekiln` のスコープは `SPELs-DIecast` 自体用、`org.nuget`（`R3`）・`jp.hadashikick.vcontainer`・`com.cysharp` は依存用です。
-- Unity Editor では、**Edit > Project Settings > Package Manager** の Scoped Registries に同じ内容を登録し、**Window > Package Manager > Packages: My Registries** から `SPELs-DIecast` を Install しても導入できます。
-- OpenUPM を使えない場合は、Git URL でも導入できます（下記）。
+- **Unity Editor の UI から入れる場合**: **Edit > Project Settings > Package Manager** の Scoped Registries に上記 4 スコープを登録し、**Window > Package Manager** の **Packages: My Registries** から `SPELs-DIecast` を Install します。
+- **任意パッケージ（必要な場合のみ）**:
+  - **`R3.Unity`（`com.cysharp.r3`）**: `SPELs-DIecast` 本体は `org.nuget.r3` のみを使い、`com.cysharp.r3` に依存しません。利用者コードで `Observable.EveryUpdate()` やフレーム基準の `Observable.Interval` 等を使う場合は別途追加してください。
+  - **Input System（`com.unity.inputsystem >= 1.0.0`）**: 導入されている場合のみ Input System 連携（実験的）が有効化されます。
 
-### Git URL から導入する
+<details>
+<summary>Git URL から導入する場合（OpenUPM を使えない環境向け）</summary>
+
+`scopedRegistries`（`org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`）は同様に必要です。`dependencies` に以下を指定するか、Package Manager の **+** > **Install package from git URL** へ貼り付けてください（先頭スラッシュ付きの `?path=/Packages/...` を推奨）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=Packages/com.stonekiln.spels-diecast#1.0.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.1"
 ```
 
-- リポジトリ `stonekiln/SPELs-DIecast` は Public のため認証設定なしで取得できます。`scopedRegistries` は上と同じもの（`com.stonekiln` は不要）が要ります。
-- `?path=Packages/com.stonekiln.spels-diecast#<tag>`（先頭スラッシュ付きの `?path=/Packages/com.stonekiln.spels-diecast#<tag>` も同様に有効）でパッケージディレクトリとバージョンタグを指定します。
-- **Window > Package Manager > `+` > Install package from git URL...** に同じ Git URL を貼り付けて導入することもできます。
+- タグ固定（`#1.1.1`）を推奨します。`#main` を指定した場合も Unity が `Packages/packages-lock.json` にコミットハッシュを固定するため、自動追従はしません。
 
-### 参照先の選び方と更新手順
+</details>
 
-本番開発や再現性が必要な環境では、**版を固定すること（OpenUPM の `"1.0.0"`、または Git URL の `#1.0.0`）を推奨**します。
+<details>
+<summary>動作要件・依存パッケージの詳細</summary>
 
-| 指定方法 | 例 | 特徴と更新方法 |
+| 項目 | バージョン / パッケージID | 備考 |
 |---|---|---|
-| **OpenUPM（推奨）** | `"1.0.0"` | 版が固定され、チーム全員で同一版を再現できる。新しい版が出ると **Packages: My Registries** に表示され、**Update** で更新できる。 |
-| **Git URL のタグ固定** | `#1.0.0` | OpenUPM を使えないときの代替。更新時は `manifest.json` のタグ番号を書き換える。 |
-| **ブランチ指定** | `#main` | Unity が初回解決時のコミットハッシュを `Packages/packages-lock.json` に固定するため、自動で追従し続けるわけではない。更新時は Package Manager から Update するか、`packages-lock.json` の該当ブロックを削除して再解決させる。 |
-| **コミット固定** | `#cc5c909` | 特定コミットの検証・不具合再現用。 |
+| Unity | `6000.3` 以降（Unity 6） | 最小対応バージョン |
+| VContainer | `jp.hadashikick.vcontainer`: `1.18.0` | OpenUPM で自動解決 |
+| R3 (Core) | `org.nuget.r3`: `1.3.1` | OpenUPM で自動解決 |
+| Unity UI Module | `com.unity.modules.ui`: `1.0.0` | Unity 標準組み込み |
 
-バージョンを更新した際、事前生成データの再生成が要る版（「再生成が必要」「再ベイクが必要」と記載された版、例: `0.3.0` や `0.5.0`）を跨いだ場合は、対象シーンを開いてメニューの **SPELs-DIecast > Rebuild open scenes** を実行し、更新された Prefab・カタログ・シーンを保存してコミットしてください。
+</details>
 
 ---
 
-## 2. プロジェクト設定とフォルダ構成
-
-### Mold 配置フォルダ（`PrefabRoot`）と生成物フォルダ（`GeneratedRoot`）
-
-| 項目 | パス | 変更可否 | バージョン管理（Git） |
-|---|---|---|---|
-| **Mold 配置フォルダ**（`MoldSettings.PrefabRoot`） | 既定: **`Assets/DIecastMolds`** | **変更可**（**Edit > Project Settings > SPELs-DIecast** または `ProjectSettings/SPELs-DIecast.json`） | コミットする（設定変更時は `ProjectSettings/SPELs-DIecast.json` もコミット） |
-| **事前生成カタログ**（`MoldBaker.GeneratedRoot`） | 固定: **`Assets/SPELs-DIecast/Generated`** | **変更不可（固定）** | **必ずコミットする**（シーンから `Catalog_<SceneGUID>.asset` が参照されるため） |
-
-Mold 配置フォルダを既定値から変更した場合、`ProjectSettings/SPELs-DIecast.json` に次の形式で保存されます（既定の `Assets/DIecastMolds` に戻すと設定ファイルは自動削除されます）。
-
-```json
-{
-    "prefabRoot": "Assets/MyApp/Molds"
-}
-```
-
-::: tip `.gitignore` の注意点
-プロジェクトの `.gitignore` で `Assets/*` のように `Assets` 直下を一括除外している場合は、`!/Assets/SPELs-DIecast/`（および `!/Assets/DIecastMolds/`）を除外例外として追加し、生成カタログがコミット漏れにならないようにしてください。
-:::
-
-### 導入直後に確認する2つの Unity 設定
+## 2. 導入直後に確認する3つのポイント（詰まり防止）
 
 1. **Enter Play Mode Settings の `Reload Scene` を有効にする**
-   - **Edit > Project Settings > Editor > Enter Play Mode Settings** を有効にしている場合、**`Reload Scene` に必ずチェックを入れてください**（`Disable Scene Reload` 状態では再生前ガード `MoldPlayGuard` が起動を停止します）。`Reload Domain` のオン・オフは任意です。
-2. **`VContainerSettings` の `Root Lifetime Scope` を空欄（`None`）にする**
-   - プロジェクト内に `VContainerSettings` アセットがある場合、`Root Lifetime Scope` 欄に `SPELs-DIecast` の `RootLifetimeScope` を設定しないでください。SPELs-DIecast は各シーンの事前生成データ（`MoldSceneBootstrap`）から `RootLifetimeScope` を自動構築するため、手動設定されていると静的検査でエラーになります。
+   - **Edit > Project Settings > Editor > Enter Play Mode Settings** を使っている場合、**`Reload Scene` にチェックを入れてください**（無効だと Play 開始前にガードで停止します）。`Reload Domain` のオン・オフは任意です。
+2. **`VContainerSettings` に SPELs の `RootLifetimeScope` を指定しない**
+   - `VContainerSettings` アセットがある場合、`Root Lifetime Scope` 欄に **SPELs-DIecast の `RootLifetimeScope`** を設定しないでください（SPELs が各シーン起動時に自動構築するため検査でエラーになります）。※既存の VContainer プロジェクトで使っている独自の Root Lifetime Scope を削除する必要はありません。
+3. **`IsExternalInit` の重複定義エラーが出た場合**
+   - SPELs-DIecast は `record` 型のために `System.Runtime.CompilerServices.IsExternalInit` を同梱しています。プロジェクト内や他パッケージに同名の `public` 定義があり `CS0433` 等の競合エラーが出た場合は、プロジェクト側の重複定義を削除してください。
+
+### フォルダ構成と Git 管理
+
+| 項目 | パス | 変更可否 | Git 管理 |
+|---|---|---|---|
+| **Mold 配置フォルダ** | 既定: `Assets/DIecastMolds` | **変更可**（**Edit > Project Settings > SPELs-DIecast**） | コミットする（変更時は `ProjectSettings/SPELs-DIecast.json` もコミット） |
+| **事前生成カタログ** | 固定: `Assets/SPELs-DIecast/Generated` | **変更不可** | **必ずコミットする**（シーンから参照される） |
+
+::: tip `.gitignore` の注意点
+`Assets/*` のように `Assets` 直下を一括除外しているプロジェクトでは、`!/Assets/SPELs-DIecast/` と `!/Assets/DIecastMolds/` を例外に追加してください。
+:::
 
 ---
 
 ## 3. 最小サンプル（`Samples~/Basic`）を動かす
 
-Package Manager の **SPELs-DIecast > Samples > Basic > Import** から最小サンプルを取り込めます。このサンプルは4つの C# ファイルで構成され、引数 `Greeting` を渡して `Mold` から個体を1つ生成し、個体スコープ内の `EventPort<GreetEvent>` でメッセージを送受信します。
+まずは 5 ステップで動作確認できます。
+
+1. **Package Manager** で **SPELs-DIecast > Samples > Basic > Import** を実行します。
+2. `Assets/DIecastMolds` 配下に `Samples/Hello.prefab` を作成し、ルートの `MoldMetadata` のスコープ型で `HelloLifetime` を選び、子に `HelloReceiver` と `HelloTrigger` を付けます。
+3. シーンの適当なオブジェクトに `HelloSpawner` を付けます。
+4. **SPELs-DIecast > Rebuild open scenes** を実行してシーンを保存します（Play 開始時にも自動実行されます）。
+5. Play モードを開始し、Console に `Hello, SPELs-DIecast!` が出力されれば動作完了です。
+
+以下はインポートされる 4 ファイルの中身と役割の解説です。
 
 ### ① イベントと DI インストーラの定義（`HelloEvents.cs`）
 

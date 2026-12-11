@@ -1,116 +1,91 @@
 ---
-title: Overview（概要・全体アーキテクチャ）
-description: SPELs-DIecast (com.stonekiln.spels-diecast 0.6.1+) の目的、解決する3つの構造的課題、4機能群アーキテクチャと深さ2公開名前空間の設計原則。
+title: Overview（概要・全体像）
+description: SPELs-DIecast (com.stonekiln.spels-diecast 1.1+) の概要、最小コード例、向くケース・向かないケース、4機能群とドキュメント案内。
 ---
 
-# SPELs-DIecast リファレンス（Overview）
+# SPELs-DIecast リファレンス
 
-**SPELs-DIecast**（パッケージID: `com.stonekiln.spels-diecast`、対象バージョン: `0.6.1+`）は、**Unity 6（`6000.3+`）** 向けに **VContainer（`1.18.0`）** の依存性注入（DI）と **R3（`1.3.1`）** のリアクティブイベント基盤を統合したオープンソースフレームワーク（MIT License）です。
+**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.1+`、MIT License）は、**Unity 6（`6000.3+`）** 上で **VContainer（`1.18.0`）** と **R3（`1.3.1`）** を使い、**Prefab 単位の DI スコープ・引数付き生成・型付きイベント通信・プーリング** をまとめて扱うためのフレームワークです。
 
-名称の **SPEL** は4つの機能群 **S**copes・**P**refabs・**E**vents・**L**ifetimes の頭文字に由来し（「スペルズ」と読みます）、**DIecast** は依存性注入（**DI**）と金型（die）から個体を鋳造するダイカスト（**die-cast**）を重ねています。
-
----
-
-## 解決する3つの構造的課題
-
-中〜大規模な Unity アプリケーションでは、動的に生成・破棄・再利用されるオブジェクトが増えるにつれて、標準の `MonoBehaviour` や単一コンテナ前提の DI だけでは次の3つの課題が顕在化します。
-
-| 課題領域 | 従来の Unity + 個別ライブラリ構成で起きる問題 | SPELs-DIecast の解決アプローチ |
-|---|---|---|
-| **1. 個体スコープと階層走査コスト** | 動的生成のたびに `GetComponentsInChildren` やリフレクションによる注入対象探索が走り、多部品オブジェクトの大量生成時にフレームスパイクや GC 割り当てが発生する。また UI 要素を別 `Canvas` へ移動すると `Transform` 親子関係と破棄責任が乖離する。 | Editor 時に `MoldBaker` が部品構成と到達可能カタログを事前生成し、**Player 実行時の階層再走査とリフレクションを排除**。別 `Canvas` への UI 移動は `LifetimeOwnership.Track` で追跡する。 |
-| **2. Prefab 引数受け渡しの非型安全性** | `Instantiate` 後の初期化メソッド呼び出し忘れ、引数の型不一致、スコープ未設定、非シリアライズ型の誤配置が実行時まで発覚しない。 | パラメータ注入前の抽象化プレハブ **`Mold`** と `[MoldArgument]`・`Factory<TDelegate>` / `PooledFactory<TDelegate>` により、**0〜3個の型付き引数をコンパイル時＋再生/ビルド前静的検査で保証**する。 |
-| **3. 初期化順序競合とプール再利用時の状態汚染** | `Awake` / `OnEnable` / `Start` の発火順依存により初期イベントを取りこぼす。またプール返却時に購読解除漏れや遅延コールバックが残り、再貸出後の別個体へ状態が混入する。 | `LifecycleRunner` が **7段階の同期フェーズ** で全対象部品を揃えて進行させ、`LifetimePool` は固定 DI コンテナを保ったまま **貸出期間寿命 `UsageLifetime` と期間専用 `LifecycleEventHub` のみを差し替える**。 |
+> 名称の **SPEL** は 4 つの機能群（**S**copes / **P**refabs / **E**vents / **L**ifetimes）に由来します。コード上では **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`** の 4 名前空間だけを使います。
 
 ---
 
-## 全体アーキテクチャ
+## 10行で見る SPELs-DIecast
 
-SPELs-DIecast は、検査とメタデータ生成を担う **Editor 事前生成パイプライン**（`DIecast.Editor`）と、事前生成されたメタデータを使ってゼロ走査で動作する **実行時4機能群**（`DIecast.Runtime`）に明確に分離されています。
+Prefab を「型付き引数を受け取る鋳型（**Mold**）」として事前登録し、`PooledFactory` から引数付きで貸し出します。
+
+```csharp
+using System;
+using DIecast.Prefabs;
+using UnityEngine;
+
+public class NoticeSpawner : MonoBehaviour, ILifetimeSpawner
+{
+    [Mold("UI/Notice")] PooledFactory<Action<string>> noticePool;
+
+    public void SpawnConfigure(SpawnerBuilder builder)
+    {
+        builder.Register().Inject(out noticePool, maxRetained: 32);
+    }
+
+    public void Show(string message) => noticePool.Spawn(message);
+}
+```
+
+生成された個体（`Mold` から作った 1 つのインスタンス）は自分専用の DI スコープとイベント通信路を持ち、終了要求（`hub.End.OnNext(new EndRequest())`）で購読解除・後始末・非表示化を行ってプールへ戻ります。
+
+---
+
+## 解決したい困りごとと対応機能
+
+| Unity 開発で起きやすい困りごと | SPELs-DIecast のアプローチ |
+|---|---|
+| 同じ Prefab を複数出すと、個体同士でイベントや状態が混線する | **Scopes（`DIecast.Scopes`）**: 1 個体ごとに独立した DI スコープ（`LifetimeObject`）を持ち、親スコープの共通サービスも継承できる。別 `Canvas` へ移した UI も `LifetimeOwnership.Track` で破棄責任を追跡する。 |
+| `Instantiate` 後の初期化メソッド呼び忘れ・引数型ミスが実行時まで分からない | **Prefabs（`DIecast.Prefabs`）**: `[Mold]` と `[MoldArgument]` で 0〜3 個の引数を宣言。デリゲート型はコンパイル時に、Prefab と引数の対応は Rebuild・Play 前・ビルド前に検査する。 |
+| 個体生成のたびに `GetComponentsInChildren` で部品探索する負荷を抑えたい | **Editor 事前生成（`MoldBaker`）**: Prefab 内の部品一覧と Factory 対応付けを Editor 時に事前保存し、実行時は個体ごとの階層再走査を行わず保存済み配列から部品を引く（※型名解決や `[EventHub]` 初回解析・DI 構築は実行時に行われる）。 |
+| `Awake` / `OnEnable` / `Start` の順序依存や、プール返却時の購読解除漏れで状態が壊れる | **Events / Lifetimes（`DIecast.Events` / `DIecast.Lifetimes`）**: 7 段階の同期フェーズで初期化を揃え、再利用時は `GameObject` と固定 DI コンテナを保持したまま「1 回の貸出期間（`UsageLifetime`）」と引数だけを差し替える。 |
+
+---
+
+## 向くケース・向かないケース
+
+- **向くケース**: 複数インスタンスが同時に存在し、内部に複数のコンポーネント・イベント・UI・プーリングを持つオブジェクト（画面・ダイアログ・HUD・アクター・アイテム等）を VContainer + R3 で整理したいプロジェクト。
+- **向かないケース**: 単純なパーティクルや弾丸 1 部品だけの軽量オブジェクト（標準の `UnityEngine.Pool.ObjectPool` で十分）、または VContainer / R3 を使わない構成。
+
+---
+
+## 全体構造（Editor 事前生成 → 実行時 4 機能群）
 
 ```mermaid
 flowchart TB
-    subgraph Editor["Editor 事前生成・静的検証 (DIecast.Editor)"]
-        Baker["MoldBaker / PlacedMoldChecker"]
-        Meta["MoldMetadata (Prefab & Scene Data)"]
-        Catalog["PrefabCatalog (Assets/SPELs-DIecast/Generated)"]
-        Linker["EventHubLinkerProcessor (IL2CPP link.xml)"]
-        Baker --> Meta
-        Baker --> Catalog
-        Baker --> Linker
-    end
+    Editor["Editor 事前生成・静的検査\n(MoldBaker / PlacedMoldChecker / Play・Buildガード)"]
+    Scopes["Scopes (DIecast.Scopes)\n個体ごとのDIスコープ・所有権追跡"]
+    Prefabs["Prefabs (DIecast.Prefabs)\nMold・Factory / PooledFactory・シーン配置"]
+    Events["Events (DIecast.Events)\nEventPort・EventExchanger・EventHub・Input連携"]
+    Lifetimes["Lifetimes (DIecast.Lifetimes)\n7段階同期開始・UsageLifetime・再利用プール"]
 
-    subgraph Runtime["Player / Play Mode 実行時 (DIecast.Runtime)"]
-        Boot["MoldSceneBootstrap → RootLifetimeScope"]
-        Scopes["DIecast.Scopes\n個体DIスコープ・所有権追跡"]
-        Prefabs["DIecast.Prefabs\nFactory / PooledFactory / シーン配置Mold"]
-        Events["DIecast.Events\nEventObject / EventPort / EventExchanger / EventHub"]
-        Lifetimes["DIecast.Lifetimes\n7段階同期フェーズ / UsageLifetime / LifetimePool"]
-        Input["InputSystem 任意連携 (DIECAST_INPUT_SYSTEM)\nMap貸出・優先順位・UIゲート"]
-
-        Boot --> Scopes
-        Prefabs --> Scopes
-        Scopes --> Events
-        Scopes --> Lifetimes
-        Input -.-> Events
-        Input -.-> Lifetimes
-    end
-
-    Meta ==> Boot
-    Catalog ==> Prefabs
+    Editor ==> Prefabs
+    Prefabs --> Scopes
+    Scopes --> Events
+    Scopes --> Lifetimes
 ```
 
 ---
 
-## 4つの機能群（SPEL）と深さ2公開名前空間の原則
+## 読む順番（導入から運用まで）
 
-利用者のコードで `using` 宣言が増殖するのを防ぎ、公開契約と内部実装の境界を明確にするため、SPELs-DIecast は厳格な **名前空間の深さ規則** を採用しています。
+1. **[導入する — Getting Started](/getting-started)**: OpenUPM で導入し、最小サンプルを動かして Console に出力する。
+2. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の違い、`LifetimeObject` と `UsageLifetime` の寿命境界を押さえる。
+3. **使いたい機能へ進む**:
+   - **[Scopes & Ownership](/scopes)** — `Install` / `Register` の書き方、別 `Canvas` UI の追跡
+   - **[Prefabs, Molds & Preview](/prefabs-and-molds)** — `Factory` / `PooledFactory` / シーン配置の選び方、`ViewBinding` プレビュー
+   - **[Events & EventHub](/events)** — 単方向 `EventPort`・要求応答 `EventExchanger`・`[EventHub]`
+   - **[Lifetimes & Pooling](/lifetimes-and-pooling)** — 7 段階同期開始・`1.1.0+` の `Awake` 位置・返却と親子プール契約
+   - **[Input System Integration](/input-system)** — Action Map の共有／排他／優先順位と UI ゲート（任意連携・実験的）
+4. **[エラーを直す — Diagnostics & Guards](/diagnostics)**: Play 停止・ビルド中断・配置時エラーの症状別対処と逆引き。
+5. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`0.4.x` からの移行・バージョン別変更要点。
 
-- **深さ2（`DIecast.<機能群>`）**: 利用者がコード上で直接型名を記述するすべての公開型（基底クラス、実装インターフェース、属性、フィールド型、コールバック引数型、拡張メソッド定義クラス）。
-- **深さ3〜4（`DIecast.<機能群>.<下位機能>...`）**: 利用者が型名を直接書かない内部ランナー、シリアライズ保持データ、ブートストラップ機構。
-
-| 機能群 | 公開名前空間（深さ2） | 主な公開型 | 役割の要約 |
-|---|---|---|---|
-| **Scopes** | `DIecast.Scopes` | `LifetimeObject`, `ContainerInstaller`, `ComponentRegister`, `IInjectable`, `InjectableResolver`, `LifetimeOwnership` | 個体ごとの明示的 DI スコープ構築（`autoRun` 無効化 → `Prepare` → 単発 `Build`）と、別階層へ移動した `GameObject` の所有権追跡。 |
-| **Prefabs** | `DIecast.Prefabs` | `MoldAttribute`, `MoldArgumentAttribute`, `ILifetimeSpawner`, `SpawnerBuilder`, `Factory<TDelegate>`, `PooledFactory<TDelegate>`, `MoldObjects` | `Mold`（パラメータ注入前の抽象化プレハブ）の宣言、0〜3引数の型安全な動的生成・プール生成、シーン直接配置 Mold の起動。 |
-| **Events** | `DIecast.Events` | `EventObject`, `RequestEvent`, `ResponseEvent`, `EventPort<T>`, `EventExchanger<TReq, TRes>`, `EventHubAttribute`, `BuilderExtensions`, `EventBusExtensions` | 不変 `record` による個体スコープ内単方向通知・要求応答、および複数通信路を束ねる `[EventHub]` の寿命・循環依存検査。 |
-| **Lifetimes** | `DIecast.Lifetimes` | `UsageLifetime`, `LifecycleEventHub`, `EndRequest`, `DestroyRequest`, `SpawnRequest`, `ViewBinding`, `IViewBindable`, `ISubscriberComponent`, `IReleasable` 等 | 7段階同期ライフサイクル進行、Editor 表示プレビュー用 `ViewBinding`、DI コンテナ固定再利用プールと親子スコープ終了契約。 |
-
-::: tip 任意機能と Editor アセンブリ
-- **`DIecast.Editor`**（Editor 専用アセンブリ）: `MoldBaker`、`MoldSettings`、`MoldBuildGuard`、`MoldCatalogWindow` などの事前生成・検査・プレビュー機能を提供します。
-- **Input System 連携（`DIECAST_INPUT_SYSTEM`）**: プロジェクトに `com.unity.inputsystem` が導入されている場合のみ条件付きでコンパイルされ、Action Map の参照カウント貸出・排他制御・優先順位・UI クリック貫通防止ゲート・イベントコード自動生成を提供します（実行時の公開型はすべて深さ2の `DIecast.Events` 名前空間、Editor 拡張は `DIecast.Editor.InputSystem` に配置されます）。
-:::
-
----
-
-## アセンブリ構成と依存関係
-
-| アセンブリ名 | 対象プラットフォーム | `autoReferenced` | 有効化条件・主な依存 |
-|---|---|---|---|
-| `DIecast.Runtime` | Runtime / Editor | `true` | 本体コア。`VContainer`（`1.18.0`）、`R3.dll`（`1.3.1`） |
-| `DIecast.Editor` | Editor のみ | `true` | `DIecast.Runtime`、`VContainer` |
-| `DIecast.Runtime.InputSystem` | Runtime / Editor | `true` | `com.unity.inputsystem >= 1.0.0`（`DIECAST_INPUT_SYSTEM`） |
-| `DIecast.Runtime.InputSystem.UI` | Runtime / Editor | `true` | `com.unity.inputsystem >= 1.0.0` かつ `com.unity.ugui >= 1.0.0`（`DIECAST_UGUI`） |
-| `DIecast.Editor.InputSystem` | Editor のみ | `true` | `com.unity.inputsystem >= 1.0.0`（`DIECAST_INPUT_SYSTEM`） |
-
-`autoReferenced: true` のため、`Assembly-CSharp` からは追加設定なしで利用できます。独自の `.asmdef` を切る場合は、参照（` Assembly Definition References`）に `DIecast.Runtime`（Input System 連携を使う場合は `DIecast.Runtime.InputSystem` / `DIecast.Runtime.InputSystem.UI`）を追加してください。
-
----
-
-## リファレンス全10ページ案内
-
-| ID | ページ | 内容 |
-|---|---|---|
-| `G-01` | **[Overview](/)**（本ページ） | 解決する3課題、全体アーキテクチャ、4機能群と深さ2名前空間原則 |
-| `G-02` | **[Getting Started](/getting-started)** | Unity 6（`6000.3`）UPM 導入手順、`scopedRegistries`、`com.cysharp.r3` 案内、`ProjectSettings`、最小サンプル |
-| `G-03` | **[Core Concepts](/concepts)** | 個体スコープ、`Mold` の概念と命名理由、`LifetimeObject` と `UsageLifetime` の違い、Editor 事前生成 |
-| `G-04` | **[Scopes & Ownership](/scopes)** | `LifetimeObject`（明示 `Prepare`/`Build`）、`MoldSceneBootstrap`、`LifetimeOwnership.Track` |
-| `G-05` | **[Prefabs, Molds & Preview](/prefabs-and-molds)** | `MoldMetadata`、`[MoldArgument]`、`ILifetimeSpawner`、`Factory` / `PooledFactory`、シーン配置、`ViewBinding` |
-| `G-06` | **[Events & EventHub](/events)** | `EventObject` record、`EventPort<T>`、`EventExchanger`、`[EventHub]` の寿命・循環依存検査 |
-| `G-07` | **[Lifetimes & Pooling](/lifetimes-and-pooling)** | 7段階同期フェーズ、`LifetimePool`、`UsageLifetime`、`EndRequest` vs `DestroyRequest`、親子返却契約 |
-| `G-08` | **[Input System Integration](/input-system)** | Map 貸出・排他・優先順位・押下フィルタ・UI ゲート・`.inputactions` からのコード生成 |
-| `G-09` | **[Diagnostics & Guards](/diagnostics)** | `MoldBaker`、入れ子 Mold 禁止（`0.6.0`）、`PlacedMoldChecker`（`0.6.1`）、再生/ビルド前ガード、エラー対処表 |
-| `G-10` | **[Public API & Migration](/api-and-changelog)** | 深さ2公開型リファレンス一覧、`0.1.0`〜`1.0.0` 変更履歴と破壊的変更の移行表 |
-
-::: info AI・LLM 向け単一テキスト版
-日本語全10ページ（`G-01`〜`G-10`）を単一のプレーンテキストに統合した **[`llms-full.txt`](/llms-full.txt)**（および索引 **[`llms.txt`](/llms.txt)**）をビルド時に自動生成しています。コーディング支援 AI へのコンテキスト投入にそのまま利用できます。
+::: tip 独自の `.asmdef` を使う場合
+`Assembly-CSharp` からは追加設定なしで利用できます。独自の `.asmdef` から参照する場合は、Assembly Definition References に `DIecast.Runtime`（Input System 連携を使う場合は `DIecast.Runtime.InputSystem` / `DIecast.Runtime.InputSystem.UI`）を追加してください。
 :::

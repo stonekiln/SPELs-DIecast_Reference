@@ -1,6 +1,6 @@
 # SPELs-DIecast リファレンス（日本語全ページ統合版 / llms-full.txt）
 
-- Package: `com.stonekiln.spels-diecast` (`0.6.1+`)
+- Package: `com.stonekiln.spels-diecast` (`1.1+`, OpenUPM)
 - Target Unity: `Unity 6 (6000.3+)`
 - Dependencies: `jp.hadashikick.vcontainer: 1.18.0`, `org.nuget.r3: 1.3.1`, `com.unity.modules.ui: 1.0.0` (`com.cysharp.r3` optional)
 - Repository: https://github.com/stonekiln/SPELs-DIecast
@@ -19,122 +19,100 @@
 - `G-09` `/diagnostics` — Diagnostics & Guards（事前生成・静的検査・エラー対処）
 - `G-10` `/api-and-changelog` — Public API & Migration（公開API一覧・変更履歴・移行ガイド）
 
+## AI向け補足コンテキスト（HTML・サイト内検索の対象外 / llms-full.txt 専用）
+- `AI-01` `ai-context/01-ai-guardrails.md` — AI エージェント向け実装ガードレール（SPELs-DIecast 1.1+）
+
 ================================================================================
 [G-01] Overview（概要・全体アーキテクチャ）
 Route: /
 URL: https://stonekiln.github.io/SPELs-DIecast_Reference/
 ================================================================================
 
-# SPELs-DIecast リファレンス（Overview）
+# SPELs-DIecast リファレンス
 
-**SPELs-DIecast**（パッケージID: `com.stonekiln.spels-diecast`、対象バージョン: `0.6.1+`）は、**Unity 6（`6000.3+`）** 向けに **VContainer（`1.18.0`）** の依存性注入（DI）と **R3（`1.3.1`）** のリアクティブイベント基盤を統合したオープンソースフレームワーク（MIT License）です。
+**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.1+`、MIT License）は、**Unity 6（`6000.3+`）** 上で **VContainer（`1.18.0`）** と **R3（`1.3.1`）** を使い、**Prefab 単位の DI スコープ・引数付き生成・型付きイベント通信・プーリング** をまとめて扱うためのフレームワークです。
 
-名称の **SPEL** は4つの機能群 **S**copes・**P**refabs・**E**vents・**L**ifetimes の頭文字に由来し（「スペルズ」と読みます）、**DIecast** は依存性注入（**DI**）と金型（die）から個体を鋳造するダイカスト（**die-cast**）を重ねています。
-
----
-
-## 解決する3つの構造的課題
-
-中〜大規模な Unity アプリケーションでは、動的に生成・破棄・再利用されるオブジェクトが増えるにつれて、標準の `MonoBehaviour` や単一コンテナ前提の DI だけでは次の3つの課題が顕在化します。
-
-| 課題領域 | 従来の Unity + 個別ライブラリ構成で起きる問題 | SPELs-DIecast の解決アプローチ |
-|---|---|---|
-| **1. 個体スコープと階層走査コスト** | 動的生成のたびに `GetComponentsInChildren` やリフレクションによる注入対象探索が走り、多部品オブジェクトの大量生成時にフレームスパイクや GC 割り当てが発生する。また UI 要素を別 `Canvas` へ移動すると `Transform` 親子関係と破棄責任が乖離する。 | Editor 時に `MoldBaker` が部品構成と到達可能カタログを事前生成し、**Player 実行時の階層再走査とリフレクションを排除**。別 `Canvas` への UI 移動は `LifetimeOwnership.Track` で追跡する。 |
-| **2. Prefab 引数受け渡しの非型安全性** | `Instantiate` 後の初期化メソッド呼び出し忘れ、引数の型不一致、スコープ未設定、非シリアライズ型の誤配置が実行時まで発覚しない。 | パラメータ注入前の抽象化プレハブ **`Mold`** と `[MoldArgument]`・`Factory<TDelegate>` / `PooledFactory<TDelegate>` により、**0〜3個の型付き引数をコンパイル時＋再生/ビルド前静的検査で保証**する。 |
-| **3. 初期化順序競合とプール再利用時の状態汚染** | `Awake` / `OnEnable` / `Start` の発火順依存により初期イベントを取りこぼす。またプール返却時に購読解除漏れや遅延コールバックが残り、再貸出後の別個体へ状態が混入する。 | `LifecycleRunner` が **7段階の同期フェーズ** で全対象部品を揃えて進行させ、`LifetimePool` は固定 DI コンテナを保ったまま **貸出期間寿命 `UsageLifetime` と期間専用 `LifecycleEventHub` のみを差し替える**。 |
+> 名称の **SPEL** は 4 つの機能群（**S**copes / **P**refabs / **E**vents / **L**ifetimes）に由来します。コード上では **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`** の 4 名前空間だけを使います。
 
 ---
 
-## 全体アーキテクチャ
+## 10行で見る SPELs-DIecast
 
-SPELs-DIecast は、検査とメタデータ生成を担う **Editor 事前生成パイプライン**（`DIecast.Editor`）と、事前生成されたメタデータを使ってゼロ走査で動作する **実行時4機能群**（`DIecast.Runtime`）に明確に分離されています。
+Prefab を「型付き引数を受け取る鋳型（**Mold**）」として事前登録し、`PooledFactory` から引数付きで貸し出します。
+
+```csharp
+using System;
+using DIecast.Prefabs;
+using UnityEngine;
+
+public class NoticeSpawner : MonoBehaviour, ILifetimeSpawner
+{
+    [Mold("UI/Notice")] PooledFactory<Action<string>> noticePool;
+
+    public void SpawnConfigure(SpawnerBuilder builder)
+    {
+        builder.Register().Inject(out noticePool, maxRetained: 32);
+    }
+
+    public void Show(string message) => noticePool.Spawn(message);
+}
+```
+
+生成された個体（`Mold` から作った 1 つのインスタンス）は自分専用の DI スコープとイベント通信路を持ち、終了要求（`hub.End.OnNext(new EndRequest())`）で購読解除・後始末・非表示化を行ってプールへ戻ります。
+
+---
+
+## 解決したい困りごとと対応機能
+
+| Unity 開発で起きやすい困りごと | SPELs-DIecast のアプローチ |
+|---|---|
+| 同じ Prefab を複数出すと、個体同士でイベントや状態が混線する | **Scopes（`DIecast.Scopes`）**: 1 個体ごとに独立した DI スコープ（`LifetimeObject`）を持ち、親スコープの共通サービスも継承できる。別 `Canvas` へ移した UI も `LifetimeOwnership.Track` で破棄責任を追跡する。 |
+| `Instantiate` 後の初期化メソッド呼び忘れ・引数型ミスが実行時まで分からない | **Prefabs（`DIecast.Prefabs`）**: `[Mold]` と `[MoldArgument]` で 0〜3 個の引数を宣言。デリゲート型はコンパイル時に、Prefab と引数の対応は Rebuild・Play 前・ビルド前に検査する。 |
+| 個体生成のたびに `GetComponentsInChildren` で部品探索する負荷を抑えたい | **Editor 事前生成（`MoldBaker`）**: Prefab 内の部品一覧と Factory 対応付けを Editor 時に事前保存し、実行時は個体ごとの階層再走査を行わず保存済み配列から部品を引く（※型名解決や `[EventHub]` 初回解析・DI 構築は実行時に行われる）。 |
+| `Awake` / `OnEnable` / `Start` の順序依存や、プール返却時の購読解除漏れで状態が壊れる | **Events / Lifetimes（`DIecast.Events` / `DIecast.Lifetimes`）**: 7 段階の同期フェーズで初期化を揃え、再利用時は `GameObject` と固定 DI コンテナを保持したまま「1 回の貸出期間（`UsageLifetime`）」と引数だけを差し替える。 |
+
+---
+
+## 向くケース・向かないケース
+
+- **向くケース**: 複数インスタンスが同時に存在し、内部に複数のコンポーネント・イベント・UI・プーリングを持つオブジェクト（画面・ダイアログ・HUD・アクター・アイテム等）を VContainer + R3 で整理したいプロジェクト。
+- **向かないケース**: 単純なパーティクルや弾丸 1 部品だけの軽量オブジェクト（標準の `UnityEngine.Pool.ObjectPool` で十分）、または VContainer / R3 を使わない構成。
+
+---
+
+## 全体構造（Editor 事前生成 → 実行時 4 機能群）
 
 ```mermaid
 flowchart TB
-    subgraph Editor["Editor 事前生成・静的検証 (DIecast.Editor)"]
-        Baker["MoldBaker / PlacedMoldChecker"]
-        Meta["MoldMetadata (Prefab & Scene Data)"]
-        Catalog["PrefabCatalog (Assets/SPELs-DIecast/Generated)"]
-        Linker["EventHubLinkerProcessor (IL2CPP link.xml)"]
-        Baker --> Meta
-        Baker --> Catalog
-        Baker --> Linker
-    end
+    Editor["Editor 事前生成・静的検査\n(MoldBaker / PlacedMoldChecker / Play・Buildガード)"]
+    Scopes["Scopes (DIecast.Scopes)\n個体ごとのDIスコープ・所有権追跡"]
+    Prefabs["Prefabs (DIecast.Prefabs)\nMold・Factory / PooledFactory・シーン配置"]
+    Events["Events (DIecast.Events)\nEventPort・EventExchanger・EventHub・Input連携"]
+    Lifetimes["Lifetimes (DIecast.Lifetimes)\n7段階同期開始・UsageLifetime・再利用プール"]
 
-    subgraph Runtime["Player / Play Mode 実行時 (DIecast.Runtime)"]
-        Boot["MoldSceneBootstrap → RootLifetimeScope"]
-        Scopes["DIecast.Scopes\n個体DIスコープ・所有権追跡"]
-        Prefabs["DIecast.Prefabs\nFactory / PooledFactory / シーン配置Mold"]
-        Events["DIecast.Events\nEventObject / EventPort / EventExchanger / EventHub"]
-        Lifetimes["DIecast.Lifetimes\n7段階同期フェーズ / UsageLifetime / LifetimePool"]
-        Input["InputSystem 任意連携 (DIECAST_INPUT_SYSTEM)\nMap貸出・優先順位・UIゲート"]
-
-        Boot --> Scopes
-        Prefabs --> Scopes
-        Scopes --> Events
-        Scopes --> Lifetimes
-        Input -.-> Events
-        Input -.-> Lifetimes
-    end
-
-    Meta ==> Boot
-    Catalog ==> Prefabs
+    Editor ==> Prefabs
+    Prefabs --> Scopes
+    Scopes --> Events
+    Scopes --> Lifetimes
 ```
 
 ---
 
-## 4つの機能群（SPEL）と深さ2公開名前空間の原則
+## 読む順番（導入から運用まで）
 
-利用者のコードで `using` 宣言が増殖するのを防ぎ、公開契約と内部実装の境界を明確にするため、SPELs-DIecast は厳格な **名前空間の深さ規則** を採用しています。
+1. **[導入する — Getting Started](/getting-started)**: OpenUPM で導入し、最小サンプルを動かして Console に出力する。
+2. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の違い、`LifetimeObject` と `UsageLifetime` の寿命境界を押さえる。
+3. **使いたい機能へ進む**:
+   - **[Scopes & Ownership](/scopes)** — `Install` / `Register` の書き方、別 `Canvas` UI の追跡
+   - **[Prefabs, Molds & Preview](/prefabs-and-molds)** — `Factory` / `PooledFactory` / シーン配置の選び方、`ViewBinding` プレビュー
+   - **[Events & EventHub](/events)** — 単方向 `EventPort`・要求応答 `EventExchanger`・`[EventHub]`
+   - **[Lifetimes & Pooling](/lifetimes-and-pooling)** — 7 段階同期開始・`1.1.0+` の `Awake` 位置・返却と親子プール契約
+   - **[Input System Integration](/input-system)** — Action Map の共有／排他／優先順位と UI ゲート（任意連携・実験的）
+4. **[エラーを直す — Diagnostics & Guards](/diagnostics)**: Play 停止・ビルド中断・配置時エラーの症状別対処と逆引き。
+5. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`0.4.x` からの移行・バージョン別変更要点。
 
-- **深さ2（`DIecast.<機能群>`）**: 利用者がコード上で直接型名を記述するすべての公開型（基底クラス、実装インターフェース、属性、フィールド型、コールバック引数型、拡張メソッド定義クラス）。
-- **深さ3〜4（`DIecast.<機能群>.<下位機能>...`）**: 利用者が型名を直接書かない内部ランナー、シリアライズ保持データ、ブートストラップ機構。
-
-| 機能群 | 公開名前空間（深さ2） | 主な公開型 | 役割の要約 |
-|---|---|---|---|
-| **Scopes** | `DIecast.Scopes` | `LifetimeObject`, `ContainerInstaller`, `ComponentRegister`, `IInjectable`, `InjectableResolver`, `LifetimeOwnership` | 個体ごとの明示的 DI スコープ構築（`autoRun` 無効化 → `Prepare` → 単発 `Build`）と、別階層へ移動した `GameObject` の所有権追跡。 |
-| **Prefabs** | `DIecast.Prefabs` | `MoldAttribute`, `MoldArgumentAttribute`, `ILifetimeSpawner`, `SpawnerBuilder`, `Factory<TDelegate>`, `PooledFactory<TDelegate>`, `MoldObjects` | `Mold`（パラメータ注入前の抽象化プレハブ）の宣言、0〜3引数の型安全な動的生成・プール生成、シーン直接配置 Mold の起動。 |
-| **Events** | `DIecast.Events` | `EventObject`, `RequestEvent`, `ResponseEvent`, `EventPort<T>`, `EventExchanger<TReq, TRes>`, `EventHubAttribute`, `BuilderExtensions`, `EventBusExtensions` | 不変 `record` による個体スコープ内単方向通知・要求応答、および複数通信路を束ねる `[EventHub]` の寿命・循環依存検査。 |
-| **Lifetimes** | `DIecast.Lifetimes` | `UsageLifetime`, `LifecycleEventHub`, `EndRequest`, `DestroyRequest`, `SpawnRequest`, `ViewBinding`, `IViewBindable`, `ISubscriberComponent`, `IReleasable` 等 | 7段階同期ライフサイクル進行、Editor 表示プレビュー用 `ViewBinding`、DI コンテナ固定再利用プールと親子スコープ終了契約。 |
-
-::: tip 任意機能と Editor アセンブリ
-- **`DIecast.Editor`**（Editor 専用アセンブリ）: `MoldBaker`、`MoldSettings`、`MoldBuildGuard`、`MoldCatalogWindow` などの事前生成・検査・プレビュー機能を提供します。
-- **Input System 連携（`DIECAST_INPUT_SYSTEM`）**: プロジェクトに `com.unity.inputsystem` が導入されている場合のみ条件付きでコンパイルされ、Action Map の参照カウント貸出・排他制御・優先順位・UI クリック貫通防止ゲート・イベントコード自動生成を提供します（実行時の公開型はすべて深さ2の `DIecast.Events` 名前空間、Editor 拡張は `DIecast.Editor.InputSystem` に配置されます）。
-:::
-
----
-
-## アセンブリ構成と依存関係
-
-| アセンブリ名 | 対象プラットフォーム | `autoReferenced` | 有効化条件・主な依存 |
-|---|---|---|---|
-| `DIecast.Runtime` | Runtime / Editor | `true` | 本体コア。`VContainer`（`1.18.0`）、`R3.dll`（`1.3.1`） |
-| `DIecast.Editor` | Editor のみ | `true` | `DIecast.Runtime`、`VContainer` |
-| `DIecast.Runtime.InputSystem` | Runtime / Editor | `true` | `com.unity.inputsystem >= 1.0.0`（`DIECAST_INPUT_SYSTEM`） |
-| `DIecast.Runtime.InputSystem.UI` | Runtime / Editor | `true` | `com.unity.inputsystem >= 1.0.0` かつ `com.unity.ugui >= 1.0.0`（`DIECAST_UGUI`） |
-| `DIecast.Editor.InputSystem` | Editor のみ | `true` | `com.unity.inputsystem >= 1.0.0`（`DIECAST_INPUT_SYSTEM`） |
-
-`autoReferenced: true` のため、`Assembly-CSharp` からは追加設定なしで利用できます。独自の `.asmdef` を切る場合は、参照（` Assembly Definition References`）に `DIecast.Runtime`（Input System 連携を使う場合は `DIecast.Runtime.InputSystem` / `DIecast.Runtime.InputSystem.UI`）を追加してください。
-
----
-
-## リファレンス全10ページ案内
-
-| ID | ページ | 内容 |
-|---|---|---|
-| `G-01` | **[Overview](/)**（本ページ） | 解決する3課題、全体アーキテクチャ、4機能群と深さ2名前空間原則 |
-| `G-02` | **[Getting Started](/getting-started)** | Unity 6（`6000.3`）UPM 導入手順、`scopedRegistries`、`com.cysharp.r3` 案内、`ProjectSettings`、最小サンプル |
-| `G-03` | **[Core Concepts](/concepts)** | 個体スコープ、`Mold` の概念と命名理由、`LifetimeObject` と `UsageLifetime` の違い、Editor 事前生成 |
-| `G-04` | **[Scopes & Ownership](/scopes)** | `LifetimeObject`（明示 `Prepare`/`Build`）、`MoldSceneBootstrap`、`LifetimeOwnership.Track` |
-| `G-05` | **[Prefabs, Molds & Preview](/prefabs-and-molds)** | `MoldMetadata`、`[MoldArgument]`、`ILifetimeSpawner`、`Factory` / `PooledFactory`、シーン配置、`ViewBinding` |
-| `G-06` | **[Events & EventHub](/events)** | `EventObject` record、`EventPort<T>`、`EventExchanger`、`[EventHub]` の寿命・循環依存検査 |
-| `G-07` | **[Lifetimes & Pooling](/lifetimes-and-pooling)** | 7段階同期フェーズ、`LifetimePool`、`UsageLifetime`、`EndRequest` vs `DestroyRequest`、親子返却契約 |
-| `G-08` | **[Input System Integration](/input-system)** | Map 貸出・排他・優先順位・押下フィルタ・UI ゲート・`.inputactions` からのコード生成 |
-| `G-09` | **[Diagnostics & Guards](/diagnostics)** | `MoldBaker`、入れ子 Mold 禁止（`0.6.0`）、`PlacedMoldChecker`（`0.6.1`）、再生/ビルド前ガード、エラー対処表 |
-| `G-10` | **[Public API & Migration](/api-and-changelog)** | 深さ2公開型リファレンス一覧、`0.1.0`〜`1.0.0` 変更履歴と破壊的変更の移行表 |
-
-::: info AI・LLM 向け単一テキスト版
-日本語全10ページ（`G-01`〜`G-10`）を単一のプレーンテキストに統合した **[`llms-full.txt`](/llms-full.txt)**（および索引 **[`llms.txt`](/llms.txt)**）をビルド時に自動生成しています。コーディング支援 AI へのコンテキスト投入にそのまま利用できます。
+::: tip 独自の `.asmdef` を使う場合
+`Assembly-CSharp` からは追加設定なしで利用できます。独自の `.asmdef` から参照する場合は、Assembly Definition References に `DIecast.Runtime`（Input System 連携を使う場合は `DIecast.Runtime.InputSystem` / `DIecast.Runtime.InputSystem.UI`）を追加してください。
 :::
 
 ================================================================================
@@ -145,37 +123,20 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started
 
 # Getting Started（導入手順と最小サンプル）
 
-このページでは、新規または既存の **Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`0.6.1+`）を導入し、最小のスコープ・イベント・`Mold` 生成を動かすまでの手順を説明します。
+このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.1+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
 
 ---
 
-## 動作要件と依存パッケージ
+## 1. インストール（OpenUPM 標準）
 
-| 項目 | バージョン / パッケージID | 備考 |
-|---|---|---|
-| **Unity** | **`6000.3` 以降**（Unity 6） | `package.json` の最小対応バージョン |
-| **VContainer** | `jp.hadashikick.vcontainer`: **`1.18.0`** | OpenUPM（`scopedRegistries`）経由で自動解決 |
-| **R3 (Core)** | `org.nuget.r3`: **`1.3.1`** | OpenUPM（`scopedRegistries`）経由で自動解決 |
-| **Unity UI Module** | `com.unity.modules.ui`: **`1.0.0`** | Unity 標準組み込みモジュール |
-| **R3.Unity（任意）** | `com.cysharp.r3`（本体非依存） | **下記注記を参照（必要な場合のみ利用者が追加）** |
-| **Input System（任意）** | `com.unity.inputsystem`（`1.0.0+`） | 導入時のみ `DIECAST_INPUT_SYSTEM` 連携が有効化 |
+`SPELs-DIecast` 本体は **OpenUPM** から導入するのが標準です（依存する `VContainer 1.18.0` と `R3 1.3.1` も同じレジストリから自動解決されます）。
 
-::: warning `R3.Unity`（`com.cysharp.r3`）に関する重要な注意
-`SPELs-DIecast` 本体（`DIecast.Runtime`）は純粋な `org.nuget.r3` のみを使用しており、**`R3.Unity`（`com.cysharp.r3`）を依存関係に含めていません**。
-
-利用者側のコードで `Observable.EveryUpdate()`、Unity のフレーム・時間プロバイダ基準の `Observable.Interval` / `ThrottleFirst`、`ObservableEventTrigger`、`MonoBehaviour` 拡張などの **Unity 固有 R3 演算子を使う場合は、プロジェクト側で別途 `com.cysharp.r3` を追加してください**（OpenUPM の `com.cysharp` スコープ、または `https://github.com/Cysharp/R3.git?path=src/R3.Unity/Assets/R3.Unity`）。
-:::
-
----
-
-## 1. UPM でのインストール（`Packages/manifest.json`）
-
-標準の導入方法は **OpenUPM** です。プロジェクトの `Packages/manifest.json` に、OpenUPM の **`scopedRegistries`** と **`com.stonekiln.spels-diecast` の版** を追記します。`VContainer` と `R3` も、同じレジストリから自動解決されます。
+プロジェクトの `Packages/manifest.json` に、**既存の `dependencies` を残したまま** 以下を追記します。
 
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.0.0"
+    "com.stonekiln.spels-diecast": "1.1.1"
   },
   "scopedRegistries": [
     {
@@ -192,68 +153,71 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started
 }
 ```
 
-- `com.stonekiln` のスコープは `SPELs-DIecast` 自体用、`org.nuget`（`R3`）・`jp.hadashikick.vcontainer`・`com.cysharp` は依存用です。
-- Unity Editor では、**Edit > Project Settings > Package Manager** の Scoped Registries に同じ内容を登録し、**Window > Package Manager > Packages: My Registries** から `SPELs-DIecast` を Install しても導入できます。
-- OpenUPM を使えない場合は、Git URL でも導入できます（下記）。
+- **Unity Editor の UI から入れる場合**: **Edit > Project Settings > Package Manager** の Scoped Registries に上記 4 スコープを登録し、**Window > Package Manager** の **Packages: My Registries** から `SPELs-DIecast` を Install します。
+- **任意パッケージ（必要な場合のみ）**:
+  - **`R3.Unity`（`com.cysharp.r3`）**: `SPELs-DIecast` 本体は `org.nuget.r3` のみを使い、`com.cysharp.r3` に依存しません。利用者コードで `Observable.EveryUpdate()` やフレーム基準の `Observable.Interval` 等を使う場合は別途追加してください。
+  - **Input System（`com.unity.inputsystem >= 1.0.0`）**: 導入されている場合のみ Input System 連携（実験的）が有効化されます。
 
-### Git URL から導入する
+<details>
+<summary>Git URL から導入する場合（OpenUPM を使えない環境向け）</summary>
+
+`scopedRegistries`（`org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`）は同様に必要です。`dependencies` に以下を指定するか、Package Manager の **+** > **Install package from git URL** へ貼り付けてください（先頭スラッシュ付きの `?path=/Packages/...` を推奨）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=Packages/com.stonekiln.spels-diecast#1.0.0"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.1"
 ```
 
-- リポジトリ `stonekiln/SPELs-DIecast` は Public のため認証設定なしで取得できます。`scopedRegistries` は上と同じもの（`com.stonekiln` は不要）が要ります。
-- `?path=Packages/com.stonekiln.spels-diecast#<tag>`（先頭スラッシュ付きの `?path=/Packages/com.stonekiln.spels-diecast#<tag>` も同様に有効）でパッケージディレクトリとバージョンタグを指定します。
-- **Window > Package Manager > `+` > Install package from git URL...** に同じ Git URL を貼り付けて導入することもできます。
+- タグ固定（`#1.1.1`）を推奨します。`#main` を指定した場合も Unity が `Packages/packages-lock.json` にコミットハッシュを固定するため、自動追従はしません。
 
-### 参照先の選び方と更新手順
+</details>
 
-本番開発や再現性が必要な環境では、**版を固定すること（OpenUPM の `"1.0.0"`、または Git URL の `#1.0.0`）を推奨**します。
+<details>
+<summary>動作要件・依存パッケージの詳細</summary>
 
-| 指定方法 | 例 | 特徴と更新方法 |
+| 項目 | バージョン / パッケージID | 備考 |
 |---|---|---|
-| **OpenUPM（推奨）** | `"1.0.0"` | 版が固定され、チーム全員で同一版を再現できる。新しい版が出ると **Packages: My Registries** に表示され、**Update** で更新できる。 |
-| **Git URL のタグ固定** | `#1.0.0` | OpenUPM を使えないときの代替。更新時は `manifest.json` のタグ番号を書き換える。 |
-| **ブランチ指定** | `#main` | Unity が初回解決時のコミットハッシュを `Packages/packages-lock.json` に固定するため、自動で追従し続けるわけではない。更新時は Package Manager から Update するか、`packages-lock.json` の該当ブロックを削除して再解決させる。 |
-| **コミット固定** | `#cc5c909` | 特定コミットの検証・不具合再現用。 |
+| Unity | `6000.3` 以降（Unity 6） | 最小対応バージョン |
+| VContainer | `jp.hadashikick.vcontainer`: `1.18.0` | OpenUPM で自動解決 |
+| R3 (Core) | `org.nuget.r3`: `1.3.1` | OpenUPM で自動解決 |
+| Unity UI Module | `com.unity.modules.ui`: `1.0.0` | Unity 標準組み込み |
 
-バージョンを更新した際、事前生成データの再生成が要る版（「再生成が必要」「再ベイクが必要」と記載された版、例: `0.3.0` や `0.5.0`）を跨いだ場合は、対象シーンを開いてメニューの **SPELs-DIecast > Rebuild open scenes** を実行し、更新された Prefab・カタログ・シーンを保存してコミットしてください。
+</details>
 
 ---
 
-## 2. プロジェクト設定とフォルダ構成
-
-### Mold 配置フォルダ（`PrefabRoot`）と生成物フォルダ（`GeneratedRoot`）
-
-| 項目 | パス | 変更可否 | バージョン管理（Git） |
-|---|---|---|---|
-| **Mold 配置フォルダ**（`MoldSettings.PrefabRoot`） | 既定: **`Assets/DIecastMolds`** | **変更可**（**Edit > Project Settings > SPELs-DIecast** または `ProjectSettings/SPELs-DIecast.json`） | コミットする（設定変更時は `ProjectSettings/SPELs-DIecast.json` もコミット） |
-| **事前生成カタログ**（`MoldBaker.GeneratedRoot`） | 固定: **`Assets/SPELs-DIecast/Generated`** | **変更不可（固定）** | **必ずコミットする**（シーンから `Catalog_<SceneGUID>.asset` が参照されるため） |
-
-Mold 配置フォルダを既定値から変更した場合、`ProjectSettings/SPELs-DIecast.json` に次の形式で保存されます（既定の `Assets/DIecastMolds` に戻すと設定ファイルは自動削除されます）。
-
-```json
-{
-    "prefabRoot": "Assets/MyApp/Molds"
-}
-```
-
-::: tip `.gitignore` の注意点
-プロジェクトの `.gitignore` で `Assets/*` のように `Assets` 直下を一括除外している場合は、`!/Assets/SPELs-DIecast/`（および `!/Assets/DIecastMolds/`）を除外例外として追加し、生成カタログがコミット漏れにならないようにしてください。
-:::
-
-### 導入直後に確認する2つの Unity 設定
+## 2. 導入直後に確認する3つのポイント（詰まり防止）
 
 1. **Enter Play Mode Settings の `Reload Scene` を有効にする**
-   - **Edit > Project Settings > Editor > Enter Play Mode Settings** を有効にしている場合、**`Reload Scene` に必ずチェックを入れてください**（`Disable Scene Reload` 状態では再生前ガード `MoldPlayGuard` が起動を停止します）。`Reload Domain` のオン・オフは任意です。
-2. **`VContainerSettings` の `Root Lifetime Scope` を空欄（`None`）にする**
-   - プロジェクト内に `VContainerSettings` アセットがある場合、`Root Lifetime Scope` 欄に `SPELs-DIecast` の `RootLifetimeScope` を設定しないでください。SPELs-DIecast は各シーンの事前生成データ（`MoldSceneBootstrap`）から `RootLifetimeScope` を自動構築するため、手動設定されていると静的検査でエラーになります。
+   - **Edit > Project Settings > Editor > Enter Play Mode Settings** を使っている場合、**`Reload Scene` にチェックを入れてください**（無効だと Play 開始前にガードで停止します）。`Reload Domain` のオン・オフは任意です。
+2. **`VContainerSettings` に SPELs の `RootLifetimeScope` を指定しない**
+   - `VContainerSettings` アセットがある場合、`Root Lifetime Scope` 欄に **SPELs-DIecast の `RootLifetimeScope`** を設定しないでください（SPELs が各シーン起動時に自動構築するため検査でエラーになります）。※既存の VContainer プロジェクトで使っている独自の Root Lifetime Scope を削除する必要はありません。
+3. **`IsExternalInit` の重複定義エラーが出た場合**
+   - SPELs-DIecast は `record` 型のために `System.Runtime.CompilerServices.IsExternalInit` を同梱しています。プロジェクト内や他パッケージに同名の `public` 定義があり `CS0433` 等の競合エラーが出た場合は、プロジェクト側の重複定義を削除してください。
+
+### フォルダ構成と Git 管理
+
+| 項目 | パス | 変更可否 | Git 管理 |
+|---|---|---|---|
+| **Mold 配置フォルダ** | 既定: `Assets/DIecastMolds` | **変更可**（**Edit > Project Settings > SPELs-DIecast**） | コミットする（変更時は `ProjectSettings/SPELs-DIecast.json` もコミット） |
+| **事前生成カタログ** | 固定: `Assets/SPELs-DIecast/Generated` | **変更不可** | **必ずコミットする**（シーンから参照される） |
+
+::: tip `.gitignore` の注意点
+`Assets/*` のように `Assets` 直下を一括除外しているプロジェクトでは、`!/Assets/SPELs-DIecast/` と `!/Assets/DIecastMolds/` を例外に追加してください。
+:::
 
 ---
 
 ## 3. 最小サンプル（`Samples~/Basic`）を動かす
 
-Package Manager の **SPELs-DIecast > Samples > Basic > Import** から最小サンプルを取り込めます。このサンプルは4つの C# ファイルで構成され、引数 `Greeting` を渡して `Mold` から個体を1つ生成し、個体スコープ内の `EventPort<GreetEvent>` でメッセージを送受信します。
+まずは 5 ステップで動作確認できます。
+
+1. **Package Manager** で **SPELs-DIecast > Samples > Basic > Import** を実行します。
+2. `Assets/DIecastMolds` 配下に `Samples/Hello.prefab` を作成し、ルートの `MoldMetadata` のスコープ型で `HelloLifetime` を選び、子に `HelloReceiver` と `HelloTrigger` を付けます。
+3. シーンの適当なオブジェクトに `HelloSpawner` を付けます。
+4. **SPELs-DIecast > Rebuild open scenes** を実行してシーンを保存します（Play 開始時にも自動実行されます）。
+5. Play モードを開始し、Console に `Hello, SPELs-DIecast!` が出力されれば動作完了です。
+
+以下はインポートされる 4 ファイルの中身と役割の解説です。
 
 ### ① イベントと DI インストーラの定義（`HelloEvents.cs`）
 
@@ -392,81 +356,68 @@ Route: /concepts
 URL: https://stonekiln.github.io/SPELs-DIecast_Reference/concepts
 ================================================================================
 
-# Core Concepts（中核概念と設計思想）
+# Core Concepts（中核概念）
 
-SPELs-DIecast の API を迷わず使いこなすうえで特に重要な **4つの設計概念** を解説します。
+SPELs-DIecast を迷わず使いこなすための **4 つの概念** を解説します。
+
+> **用語メモ**: 本リファレンスでは、Mold から生成された 1 つのインスタンスを **「個体」**、プールされた個体の 1 回分の使用期間（`Spawn`〜`EndRequest`）を **「貸出」** と呼びます。
 
 ---
 
 ## 1. 個体単位の DI スコープと親子階層
 
-一般的な DI コンテナの利用では「シーンにつき1つのコンテナ」を置く構成が多く採られますが、Unity では同じ Prefab から生成された複数の個体（複数のウィンドウ、複数のリスト項目、複数のアクターなど）が同時に存在します。シーン単一コンテナでは「同じ個体の内部部品同士だけでイベントや状態を共有したい」という要求に対して個体の識別子引き回しが必要になり、別個体へのイベント混線が起きやすくなります。
+Unity では同じ Prefab から作った複数インスタンス（ウィンドウ、リスト項目、アクターなど）が同時に存在します。シーン単一の DI コンテナだけでは個体同士でイベントや状態が混線しやすくなります。
 
-SPELs-DIecast では、**1つの `Mold` インスタンスが1つの独立した DI スコープ（`LifetimeObject`）** を持ちます。
+SPELs-DIecast では、**1 つの `Mold` インスタンスが 1 つの独立した DI スコープ（`LifetimeObject`）** を持ちます。
 
 ```mermaid
 flowchart TB
-    Root["RootLifetimeScope\n(シーン起動時に MoldSceneBootstrap が自動構築)"]
-    PlacedParent["シーン配置 Mold (親スコープ)\nLifetimeObject"]
-    PlacedChild["シーン配置 Mold (子スコープ)\n最寄りの親 Mold の子コンテナ"]
-    Spawned1["Factory / PooledFactory 生成個体 #1\n独立した子 LifetimeObject + 専用 EventPort"]
-    Spawned2["Factory / PooledFactory 生成個体 #2\n独立した子 LifetimeObject + 専用 EventPort"]
+    Root["RootLifetimeScope\n(シーン起動時に自動構築)"]
+    Parent["シーン配置 Mold (親)"]
+    Child["シーン配置 Mold (子)"]
+    Spawn1["生成個体 1\n(独立スコープ + 専用EventPort)"]
+    Spawn2["生成個体 2\n(独立スコープ + 専用EventPort)"]
 
-    Root --> PlacedParent
-    PlacedParent --> PlacedChild
-    PlacedParent --> Spawned1
-    PlacedParent --> Spawned2
+    Root --> Parent
+    Parent --> Child
+    Parent --> Spawn1
+    Parent --> Spawn2
 ```
 
-- **スコープ分離**: 個体 `#1` のスコープに登録された `EventPort<T>` やサービスは個体 `#1` 内の部品だけに注入され、個体 `#2` と混線しません。
+- **兄弟個体間の分離**: 同じ親から生まれた生成個体 1 と生成個体 2 はそれぞれローカルなスコープに `EventPort<T>` やサービスを登録するため、互いに混線しません。
 - **親スコープからの継承**: 子スコープは親スコープ（および `RootLifetimeScope`）に登録された共通サービスや上位イベント通信路をそのまま注入して利用できます。
 
 ---
 
-## 2. `Mold` の概念と、型名に `Mold` を残す理由
+## 2. `Mold` と通常 Prefab の使い分け
 
-### `Mold` ＝ パラメータ注入前の抽象化プレハブ
+**`Mold`（モールド：鋳型）** とは、**「パラメータ注入前の抽象化プレハブ」** を指します。`Mold` 配置フォルダ（既定 `Assets/DIecastMolds`）に置いた Prefab はルートに `MoldMetadata` を持ち、スコープ型・引数契約（`[MoldArgument]` 0〜3個）・部品一覧を保持します。
 
-SPELs-DIecast における **`Mold`（モールド：鋳型・金型）** とは、**「パラメータ注入前の抽象化プレハブ」** を指す中核概念です。
+> 名前空間には見つけやすい一般名詞 `DIecast.Prefabs` を使いつつ、通常の Prefab と混同しないよう型名・属性名に `Mold` を残しています（詳しい設計意図はリポジトリ側ドキュメントを参照）。
 
-通常の Unity Prefab は単なる `GameObject` とコンポーネント値のシリアライズ資産ですが、`Mold` 配置フォルダ（既定: `Assets/DIecastMolds`）に置かれた Prefab は Editor の事前生成によってルートに `MoldMetadata` を持ち、次の契約を備えた「型付きの鋳型」として扱われます。
-
-1. **スコープ型の宣言**: どの `LifetimeObject` 派生クラスで DI スコープを構築するか。
-2. **生成引数の型契約**: `[MoldArgument(typeof(T))]` により、生成時（またはシーン配置時の Inspector スロット）にどの型の引数を何個（0〜3個）受け取るか。
-3. **事前走査済みの部品・Factory・表示入力一覧**: スコープ内に含まれる対象 `MonoBehaviour`、下位の `[Mold]` Factory 参照、`IViewBindable` のプレビュー入力スロット。
-
-### なぜ名前空間は `DIecast.Prefabs` なのに型名・属性名に `Mold` を残すのか
-
-4つの機能群の名前空間としては、Unity 開発者が「Prefab の生成や設定に関する機能群である」と一目で探せるよう、一般名詞の **`DIecast.Prefabs`** を採用しています。
-
-しかし、コードや Inspector 上で **「通常の Unity Prefab」と「スコープ型・引数契約・事前生成メタデータを持つ抽象化プレハブ」を同じ `Prefab` という語で呼ぶと、両者の境界が曖昧になり誤用を招きます**。具体的には次のような制約の違いがあります。
-
-| 観点 | 通常の Unity Prefab（`PrefabRoot` 外） | `Mold`（`PrefabRoot` 配下の抽象化プレハブ） |
+| 観点 | 通常の Unity Prefab（`PrefabRoot` 外） | `Mold`（`PrefabRoot` 配下） |
 |---|---|---|
-| **役割** | 見た目や部品を束ねる再利用サブ階層（単なる部品塊） | **独立した単一の DI スコープ境界** と引数契約を持つ生成単位 |
-| **他の `Mold` 内部への Prefab 入れ子** | **可能**（`Mold` の内部に見た目用サブ Prefab として自由に入れ子配置できる） | **禁止（`0.6.0`〜）**（`Mold` の中に別の `Mold` を Prefab 入れ子にすると `BuildFailedException` で停止） |
-| **生成・配置手段** | 通常の Prefab ワークフロー | `Factory<TDelegate>` / `PooledFactory<TDelegate>` の `[Mold("論理パス")]` 指定、またはシーン直接配置 |
-| **メタデータ** | なし | ルートに `MoldMetadata` が自動付与され、スコープ型・引数・表示入力を保持 |
-
-この **「単なる Prefab ではなく、DI スコープと引数契約を備えた鋳型である」** という特別な意味を型システムと属性上で明示し、通常 Prefab との混同を防ぐため、名前空間を `DIecast.Prefabs` としたうえであえて **`MoldAttribute`（`[Mold]`）・`MoldArgumentAttribute`（`[MoldArgument]`）・`MoldMetadata`・`MoldObjects`・`MoldBaker`** などの型名・属性名に `Mold` を残しています。
+| **いつ使うか** | ボタンや装飾など、独自の DI スコープや引数契約が要らない見た目・部品のまとまり | 独立した DI スコープ・型付き生成引数・プール再利用・終了契約を持たせたい単位 |
+| **他の `Mold` への Prefab 入れ子** | **可能**（部品サブ Prefab として自由に配置可） | **禁止**（`Mold` 内に別 `Mold` を入れ子にするとエラー。シーン配置か `Factory` で生成する） |
+| **生成・配置手段** | 通常の Unity ワークフロー | `[Mold("論理パス")]` の `Factory` / `PooledFactory`、またはシーン直接配置 |
+| **メタデータ** | なし | ルートに `MoldMetadata` を自動付与 |
 
 ---
 
-## 3. 2種類の `Lifetime` の明確な区別：`LifetimeObject` vs `UsageLifetime`
+## 3. 2種類の `Lifetime` の区別：`LifetimeObject` vs `UsageLifetime`
 
-SPELs-DIecast では、既存の型名との互換性と各層の責務表現のため、「Lifetime」という語を含む2つの重要な公開型が存在します。**両者は所属する機能群も生存期間も異なるため、単に「Lifetime」と略して混同せず、明確に区別してください。**
+「Lifetime」を含む 2 つの公開型は生存期間がまったく異なります。
 
 | 比較軸 | `DIecast.Scopes.LifetimeObject` | `DIecast.Lifetimes.UsageLifetime` |
 |---|---|---|
-| **所属機能群** | **Scopes**（DI コンテナスコープ層） | **Lifetimes**（ライフサイクル・貸出期間層） |
-| **正体** | VContainer の `LifetimeScope` を継承する **個体単位の物理 DI コンテナスコープ** | `Spawn` から `EndRequest` までの **1回の貸出（使用）期間ごとの購読寿命トークン** |
-| **生成・破棄タイミング** | 物理的な `GameObject` インスタンスが初回生成されたときに `Build` され、`GameObject` が `Destroy` されるまで存続する | 貸出（使用開始）のたびに新しく生成され、**返却または終了（`EndRequest`）のたびに即座に破棄（Dispose）される** |
-| **`PooledFactory` 再利用時の挙動** | **破棄されずプール内に保持され続ける**（同じ `GameObject` と固定 DI コンテナを再利用し、再 `Build` コストをゼロにする） | **返却時に破棄されて全購読を一括解除し、次回再貸出時に別インスタンスへ差し替わる** |
-| **主な用途** | `Install(ContainerInstaller)` と `Register(ComponentRegister)` によるスコープ構成定義 | `Subscribe(SubscriptionContext context)` 内で `.AddTo(context.Lifetime)` として R3 購読やリソースの解除寿命を束ねる |
+| **正体** | 個体単位の物理 DI コンテナスコープ（VContainer `LifetimeScope` 派生） | `Spawn` から `EndRequest` までの **1 回の貸出期間ごとの購読寿命** |
+| **生成・破棄** | `GameObject` 初回生成時に `Build` され、`Destroy` まで存続 | 貸出ごとに新規生成され、**終了・返却時に即座に破棄（Dispose）** |
+| **`PooledFactory` 再利用時** | **破棄されずプールに保持**（2回目以降は `Instantiate` と `Build` をやり直さない） | **返却時に破棄して登録済み購読を一括解除し、次回貸出で別インスタンスへ切替** |
+| **主な用途** | `Install` / `Register` でスコープ構成を定義 | `Subscribe` 内で `.AddTo(context.Lifetime)` として R3 購読等を登録 |
 
-### 寿命境界の図解（プール再利用時の比較）
+### プール再利用時の寿命境界（実コードの処理順）
 
-`Factory<TDelegate>`（非プール）では1回の使用終了とともに `GameObject` と `LifetimeObject` も破棄されますが、`PooledFactory<TDelegate>`（プール有）では **1つの `LifetimeObject` の上で複数の `UsageLifetime` が直列に入れ替わります**。
+`PooledFactory` では、**1 つの `LifetimeObject` の上で複数の `UsageLifetime` が直列に入れ替わります**。終了時は `UsageLifetime` 破棄（購読解除）→ `Release()` → 非表示化 → 旧期間 Hub 完了化の順で進みます。
 
 ```mermaid
 sequenceDiagram
@@ -476,18 +427,19 @@ sequenceDiagram
     participant Comp as スコープ内部品<br/>(MonoBehaviour)
 
     Note over Spawner,Comp: 初回貸出 (1回目の Spawn)
-    Spawner->>LO: 初回のみ Instantiate + Prepare + Build()
+    Spawner->>LO: 初回のみ Instantiate + Build()
     LO->>UL: UsageLifetime (1回目) を新規作成
-    LO->>Comp: Injection(引数1) → UpdateView<br/>→ Subscribe(context.Lifetime = 1回目) → 表示ON
+    LO->>Comp: Injection(引数1) → UpdateView<br/>→ Subscribe(1回目) → 表示ON (初回Awake)
     Note over UL,Comp: 使用中 (1回目)<br/>購読は 1回目の UsageLifetime に紐づく
     Comp->>LO: hub.End.OnNext(new EndRequest())
-    LO->>UL: UsageLifetime (1回目) を破棄<br/>(購読一括解除・期間Hub1 完了化)
-    LO->>Comp: Release() → 表示OFF → 引数初期化 (プール待機)
+    LO->>UL: 1. UsageLifetime (1回目) 破棄 (購読解除)
+    LO->>Comp: 2. Release() → 3. 表示OFF
+    LO->>UL: 4. 旧期間Hub 完了化 → 5. 引数クリア (プール待機)
 
-    Note over Spawner,Comp: 再貸出 (2回目の Spawn — コンテナ再構築なし)
+    Note over Spawner,Comp: 再貸出 (2回目の Spawn — Instantiate / Build なし)
     Spawner->>LO: プールから既存 LifetimeObject を取得
     LO->>UL: UsageLifetime (2回目) を新規作成 (別インスタンス)
-    LO->>Comp: Injection(引数2) → UpdateView<br/>→ Subscribe(context.Lifetime = 2回目) → 表示ON
+    LO->>Comp: Injection(引数2) → UpdateView<br/>→ Subscribe(2回目) → 表示ON (Awake再実行なし)
     Note over LO,UL: LifetimeObject は同一のまま、<br/>UsageLifetime だけが 1回目 → 2回目 へ切り替わる
 ```
 
@@ -498,20 +450,12 @@ sequenceDiagram
 
 ---
 
-## 4. Editor 事前生成（Pre-Baking）と実行時ゼロ走査
+## 4. Editor 事前生成（パフォーマンス判断のための背景）
 
-Unity で DI や Prefab 管理を導入する際、実行時の `Awake` で毎回階層を走査して注入対象や Factory 属性をリフレクション探索すると、部品数や同時生成数に比例して初期化負荷が増大します。
+個体生成のたびに `GetComponentsInChildren` で階層を再走査すると、部品数や生成数が増えたときに CPU 時間や GC 割り当てが膨らみやすくなります。SPELs-DIecast は **Prefab 内の部品一覧・Factory 対応付け・シーン到達カタログ** を Editor 時に事前保存し、実行時は個体ごとの階層再走査を行わず保存済み配列と辞書参照から部品を引きます。
 
-SPELs-DIecast は **「Editor で確定できる構造情報と整合検査はすべて Editor 時に済ませる」** という原則を徹底しています。
-
-1. **部品・Factory・引数の事前記録（`MoldMetadata`）**:
-   - `MoldBaker` が Editor 上で各 `Mold` 内のライフサイクル対象部品、`ILifetimeSpawner` の `[Mold]` フィールド、`[MoldArgument]` スロット、`IViewBindable` 表示入力を走査し、`MoldMetadata` にシリアライズ保存します。
-2. **シーン単位の到達性カタログ（`PrefabCatalog`）**:
-   - 各シーンの Spawner およびシーン配置 `Mold` を起点に、`[Mold("論理パス")]` の依存グラフを幅優先で辿り、そのシーンから到達可能な `Mold` だけを `Assets/SPELs-DIecast/Generated/Catalog_<SceneGUID>.asset` に記録します。`Resources` フォルダを使わないため、未参照の `Mold` が不要に Player ビルドへ含まれません。
-3. **IL2CPP ストリッピング保護（`EventHubLinkerProcessor`）**:
-   - Player ビルド時に `[EventHub]` 型と全 `Mold` のスコープ型を収集し、`link.xml` を自動生成して IL2CPP コードストリッピングによる型消失を防ぎます。
-4. **多段ガードによる早期検出**:
-   - シーン配置時点の即時検査（`PlacedMoldChecker`、`0.6.1`）、アセット変更・再コンパイル時検査（`MoldAssetPostprocessor`）、再生直前ガード（`MoldPlayGuard`）、ビルド直前ガード（`MoldBuildGuard` / `LifetimeSceneProcessor`）により、契約違反を実行前に確実に遮断します。
+- スコープ型の名前解決（スポーナー登録時の `Type.GetType`）や `[EventHub]` 初回解析、および VContainer 自体のコンテナ構築は実行時に行われます。
+- 事前生成と検証ガードの詳しい動作・エラー対処は **[Diagnostics & Guards](/diagnostics)** を参照してください。
 
 ================================================================================
 [G-04] Scopes & Ownership（個体DIスコープと破棄責任）
@@ -521,47 +465,22 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/scopes
 
 # Scopes & Ownership（個体DIスコープと破棄責任）
 
-`DIecast.Scopes` は、動的に生成・配置される個体ごとの依存解決範囲（DI コンテナスコープ）と、表示階層（`Transform`）から独立した `GameObject` の所有権・破棄責任を管理する機能群です。
+`DIecast.Scopes` では、**「個体ごとの DI 登録（`Install` / `Register`）」「部品への注入（`IInjectable`）」「別 `Canvas` へ移した UI の破棄追跡（`LifetimeOwnership.Track`）」** の 3 つを扱います。
 
 ---
 
-## 公開型一覧（`DIecast.Scopes`）
+## 1. スコープ型を定義する（書くのは `Install` と `Register` の2つ）
 
-| 型名 | 種別 | 役割 |
-|---|---|---|
-| `LifetimeObject` | `abstract class` | VContainer の `LifetimeScope` を継承する個体単位の DI スコープ基底クラス。`autoRun` を無効化し、フレームワークが `Prepare` 後に明示的に1回だけ `Build` する。 |
-| `ContainerInstaller` | `class` | `LifetimeObject.Install` に渡され、`IInstaller`（`new()` 制約付き）をスコープのコンテナへ適用するビルダ。 |
-| `ComponentRegister` | `class` | `LifetimeObject.Register` に渡され、事前生成済み `MoldMetadata` からスコープ内の `MonoBehaviour` を階層再走査なしでコンテナへ登録するビルダ。 |
-| `IInjectable` | `interface` | 使用開始時の第1フェーズ（`Injection(InjectableResolver)`）で依存オブジェクトや生成時引数を受け取る部品の契約。 |
-| `InjectableResolver` | `class` | `Injection` フェーズで依存解決（`Inject<T>(out T)`）、完了通知（`Injected`）、起動中断（`Fail(Exception)`）を提供するリゾルバ。 |
-| `LifetimeOwnership` | `sealed class` | スコープが所有する `GameObject` 群の表示切替と最終破棄を追跡するクラス。別 `Canvas` 等へ移動した UI 要素を `Track(GameObject)` で登録できる。 |
+利用者が定義するのは `LifetimeObject` を継承したスコープ型クラスです。VContainer 標準の `LifetimeScope` と違い、**`Awake` で勝手に構築されません**（フレームワークが親スコープ・引数・カタログを揃えてから 1 回だけ構築します）。
 
-*(下位名前空間 `DIecast.Scopes.Roots` には、シーンのルートコンテナを表す `RootLifetimeScope` が配置されています。利用者が直接継承・参照することはありません。)*
-
----
-
-## 1. `LifetimeObject` と明示的 `Prepare` / `Build`
-
-VContainer 標準の `LifetimeScope` は `Awake()` 時点で自動的にコンテナを構築（`autoRun = true`）しますが、Unity の動的生成では「親スコープ・到達カタログ・生成時引数を外部から確定させた後にビルドしたい」という順序制御が必要です。
-
-`LifetimeObject` は `Awake()` を `protected sealed override` で封印し、内部で **`autoRun = false`** を強制設定します。そのうえで、フレームワークが以下の順序で確実に1回だけコンテナを構築します。
-
-```mermaid
-flowchart LR
-    A["Instantiate / シーン起動\n(Awake: autoRun = false)"] --> B["Prepare / PreparePlaced\n親スコープ・MoldMetadata・Catalog・引数を確定"]
-    B --> C["BuildPrepared()\n親コンテナの下で1回だけ Build()"]
-    C --> D["Configure(IContainerBuilder)\nHub・Ownership・引数・Install・Register"]
-    D --> E["BeginUse()\nLifecycleRunner 7段階同期開始"]
-```
-
-### スコープ型の定義方法
-
-利用者は `LifetimeObject` を継承した具象クラスを作成し、`Install` と `Register` の2メソッドをオーバーライドします（`Configure` や `Awake` は封印されているため直接オーバーライドしません）。
+オーバーライドするのは **`Install`**（イベントや純粋 C# サービスの登録）と **`Register`**（Prefab 内の `MonoBehaviour` の登録）の 2 つだけです。
 
 ```csharp
 using DIecast.Events;
+using DIecast.Lifetimes;
 using DIecast.Prefabs;
 using DIecast.Scopes;
+using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 
@@ -578,6 +497,7 @@ namespace MyApp.Notifications
         }
     }
 
+    // 1. スコープ型（Assets/DIecastMolds/UI/Toast.prefab の MoldMetadata で選択する）
     [MoldArgument(typeof(ToastOption))]
     public sealed class ToastLifetime : LifetimeObject
     {
@@ -588,49 +508,36 @@ namespace MyApp.Notifications
 
         protected override void Register(ComponentRegister register)
         {
+            // Editor で事前保存済みの部品配列から引く（実行時の GetComponentsInChildren なし）
             register.ComponentInChild<ToastPresenter>();
             register.ComponentInChild<ToastView>();
         }
     }
+
+    // 2. Prefab の子に付ける View 部品（1クラス1ファイルで配置）
+    public sealed class ToastView : MonoBehaviour, IInjectable
+    {
+        ToastOption option;
+
+        public void Injection(InjectableResolver resolver)
+        {
+            resolver.Inject(out option);
+        }
+
+        public string CurrentTitle => option?.Title ?? string.Empty;
+    }
 }
 ```
 
-### `Configure` 内部での自動登録順序
-
-`BuildPrepared()` の実行時、`LifetimeObject` は内部で以下の順序で VContainer の `IContainerBuilder` を構成します。
-
-1. `builder.RegisterEventHub<LifecycleEventHub>()` — スコープの終了・破棄・子生成要求を受け取る管理用 Hub の登録。
-2. `builder.RegisterInstance(ownership)` — 個体の `LifetimeOwnership` インスタンスの登録（部品へ注入可能）。
-3. `arguments.Register(builder)` — `[MoldArgument]` で宣言された各引数型 `T` のアクセサ登録。
-4. **`Install(new ContainerInstaller(builder))`** — 利用者が定義した `IInstaller` 群の実行。
-5. **`Register(new ComponentRegister(builder, metadata))`** — 利用者が指定したスコープ内 `MonoBehaviour` の登録。**実行時の `GetComponentInChildren` は行わず、`MoldMetadata.Components` に事前保存された配列から対象を検索します**（該当コンポーネントが Prefab 内に存在しない場合は `InvalidOperationException` になります）。
-6. `builder.RegisterBuildCallback(BuildCallback)` — 親子スコープ連結、`ILifetimeSpawner.SpawnConfigure` の呼び出し、`LifecycleRunner` の構築。
+- `Register(ComponentRegister)` で指定した型が Prefab 内に存在しない場合は、`InvalidOperationException` が送出されます。
+- シーン起動時には事前生成データから `RootLifetimeScope` が最優先タイミングで自動構築され、シーン直下の `ILifetimeSpawner` と配置 `Mold`（親 → 子）が順に起動します。
+- `RootLifetimeScope` は無関係な通常 `MonoBehaviour` へ自動注入しません。また、**`VContainerSettings` の `Root Lifetime Scope` 欄に SPELs の `RootLifetimeScope` を指定しないでください**（既存 VContainer 用の独自 Root がある場合はそれを削除する必要はありません）。
 
 ---
 
-## 2. シーン起動と `MoldSceneBootstrap`
+## 2. 部品へ依存と引数を受け取る（`IInjectable` / `InjectableResolver`）
 
-各シーンの事前生成（**SPELs-DIecast > Rebuild open scenes**、再生直前、またはビルド時）を行うと、シーン内に `[SPELs-DIecast] Scene Data` オブジェクト（`MoldSceneBootstrap` + シーン用 `MoldMetadata`）が自動配置されます。
-
-`MoldSceneBootstrap`（`[DefaultExecutionOrder(-10000)]`）はシーンの `Awake` の最優先タイミングで次を実行します。
-
-1. シーン専用カタログ（`Catalog_<SceneGUID>.asset`）を `MoldObjects` にアタッチする。
-2. `RootLifetimeScope` を構築し、シーン直下に置かれた `ILifetimeSpawner` の `SpawnConfigure` を完了させる。
-3. シーンに直接配置された有効（`activeInHierarchy == true`）な `Mold` を階層順（親 → 子）に起動する。
-   - シーン直下の配置 `Mold` は `RootLifetimeScope` の子スコープになります。
-   - 別の配置 `Mold` の配下に置かれた配置 `Mold` は、最寄りの親配置 `Mold` の子スコープになります。
-4. シーン破棄時（`OnDestroy`）には、そのシーンのカタログ登録を解除し、ルート配下のスコープ群を破棄します。
-
-::: warning 注意事項
-- `RootLifetimeScope` は、シーン上の無関係な通常 `MonoBehaviour` に対して VContainer の自動フィールド/メソッド注入（`autoInjectGameObjects`）を行いません。DI に参加するのは `Mold` 内の部品と `ILifetimeSpawner` のみです。
-- VContainer の `VContainerSettings` アセットにある `Root Lifetime Scope` 欄には、SPELs-DIecast の `RootLifetimeScope` を設定しないでください（空欄のままにします）。
-:::
-
----
-
-## 3. `IInjectable` と `InjectableResolver`
-
-スコープ内の `MonoBehaviour` が DI コンテナからサービス・`EventPort`・生成時引数を受け取るには、`IInjectable`（またはそれを継承する `ISubscriberComponent` / `IViewUpdater` / `ISubscribingViewUpdater`）を実装します。
+スコープ内の `MonoBehaviour` が依存サービス・`EventPort`・生成時引数を受け取るには、`IInjectable`（またはそれを継承する `ISubscriberComponent` / `IViewUpdater` 等）を実装します。
 
 ```csharp
 using System;
@@ -643,11 +550,13 @@ namespace MyApp.Notifications
     public sealed class ToastPresenter : MonoBehaviour, IInjectable
     {
         ToastOption option;
+        ToastView view;
         LifecycleEventHub lifecycleHub;
 
         public void Injection(InjectableResolver resolver)
         {
             resolver.Inject(out option);
+            resolver.Inject(out view);
             resolver.Inject(out lifecycleHub);
 
             if (string.IsNullOrEmpty(option.Title))
@@ -661,50 +570,35 @@ namespace MyApp.Notifications
 
         void OnAllComponentsInjected()
         {
-            // スコープ内の全 IInjectable 部品の Injection が完了した直後に1回だけ呼ばれる
+            // スコープ内の全 IInjectable 部品の Injection が終わった直後に1回だけ呼ばれる
         }
     }
 }
 ```
 
-- **`resolver.Inject<T>(out T value)`**: スコープ（または親スコープ）のコンテナから型 `T` を解決して代入します。`PooledFactory` による再貸出時は毎回新しい引数・期間専用 `LifecycleEventHub` で `Injection` が再実行されます。
-- **`resolver.Injected`**: 同一スコープ内の **すべての `IInjectable.Injection` が完了した直後（第2フェーズ）** に発火する `LifecycleCompletion` です。他部品の注入完了を前提とする初期化に使います。
-- **`resolver.Fail(Exception exception)`**: 起動条件を満たせない場合に呼び出すと、以降の使用開始フェーズを直ちに中断し、プール対象であってもプールへ戻さず安全に破棄（`Destroy`）したうえで例外を送出します。
+- **`resolver.Inject<T>(out T value)`**: 自スコープ（または親スコープ）から解決します。`PooledFactory` の再貸出時は毎回新しい引数と期間専用 `LifecycleEventHub` で `Injection` が再実行されます。
+- **`resolver.Injected`**: 同一スコープ内の全 `IInjectable.Injection` 完了直後に発火します。
+- **`resolver.Fail(Exception)`**: 起動条件を満たせないときに呼ぶと使用開始を中断し、プール対象であってもプールへ戻さず破棄（`Destroy`）したうえで例外を送出します。
 
 ---
 
-## 4. `LifetimeOwnership.Track` による表示階層と破棄責任の分離
+## 3. 別 `Canvas` へ移した UI を追跡する（`LifetimeOwnership.Track`）
 
-Unity の UI（uGUI）では、ツールチップ・モーダル・ドラッグ中のオーバーレイ要素などを最前面に描画するため、元の個体の `Transform` から切り離して画面最上位の専用 `Canvas` 直下へ `SetParent` で移動したい場面が頻繁にあります。
+ツールチップやポップアップを最前面に表示するため、元の個体の `Transform` から切り離して別 `Canvas` 直下へ `SetParent` すると、元の個体が非表示・破棄されたときに移動先の UI だけ取り残される問題が起きます。
 
-しかし、`Transform` の親子関係を切り離すと、元の個体が非表示化・破棄されたときに別 `Canvas` へ移した UI 要素だけが画面に取り残される（リークする）問題が起きます。
-
-SPELs-DIecast では、すでに動的生成 `Mold` 本体についても「制御用の `LifetimeObject` ホスト（親 `LifetimeObject` 配下）」と「見た目用の Prefab インスタンス（Spawner の `Transform` 配下）」を分離して管理しており、この所有権追跡機構を **`LifetimeOwnership`** として公開しています。
+`LifetimeOwnership` は各スコープに自動登録されています。移動した（または追加生成した）`GameObject` を `ownership.Track(target)` に渡すと、表示切替と最終破棄が個体本体と同期します。
 
 ```mermaid
 flowchart TB
-    subgraph ScopeHierarchy["DI・制御階層 (親 LifetimeObject 配下)"]
-        Host["WidgetLifetime (LifetimeObject)\n+ LifetimeOwnership"]
-    end
+    Host["WidgetLifetime (LifetimeObject)\n+ LifetimeOwnership"]
+    Body["Widget 本体 GameObject\n(生成時に自動 Track 済)"]
+    Popup["別 Canvas へ移した Popup UI\nownership.Track(popupObject)"]
 
-    subgraph WorldOrList["Spawner 配下の表示階層"]
-        Body["Widget 本体 GameObject\n(生成時に自動 Track 済)"]
-    end
-
-    subgraph OverlayCanvas["別 Canvas (最前面 OverlayCanvas)"]
-        Popup["切り離して移動した Popup UI\nownership.Track(popupObject)"]
-    end
-
-    Host == "SetActive 同期 & 最終 Destroy 責任" ==> Body
-    Host == "SetActive 同期 & 最終 Destroy 責任" ==> Popup
+    Host == "SetActive 同期 & 最終 Destroy" ==> Body
+    Host == "SetActive 同期 & 最終 Destroy" ==> Popup
 ```
 
-### `LifetimeOwnership.Track` の使い方
-
-`LifetimeOwnership` は各スコープに自動登録されているため、`resolver.Inject(out ownership)` で受け取り、別階層へ移動または追加生成した `GameObject` を `ownership.Track(target)` に渡します。
-
 ```csharp
-using DIecast.Lifetimes;
 using DIecast.Scopes;
 using UnityEngine;
 
@@ -722,6 +616,7 @@ namespace MyApp.Widgets
         {
             resolver.Inject(out ownership);
 
+            // 開始フェーズ中に初回のみ移動して Track 登録する
             if (!tracked && detachedTooltipRoot != null && overlayCanvasTransform != null)
             {
                 detachedTooltipRoot.transform.SetParent(overlayCanvasTransform, worldPositionStays: false);
@@ -733,13 +628,11 @@ namespace MyApp.Widgets
 }
 ```
 
-### `LifetimeOwnership.Track(GameObject ownedObject)` の動作契約
+### `Track(GameObject)` 呼び出し時の動作契約
 
-1. **登録直後の初期非表示化**: `Track` を呼んだ時点で `ownedObject.activeSelf` が `true` の場合、開始フェーズ完了（第7フェーズの表示有効化）まで一旦 `SetActive(false)` に揃えられます。重複して同じ `GameObject` を `Track` しても無視されます。
-2. **表示・非表示の自動同期**: スコープの使用開始完了時に `SetActive(true)`、使用終了（`EndRequest` でのプール返却待機中を含む）時に `SetActive(false)` が自動で切り替わります。
-3. **最終破棄時の確実な `Destroy`**:
-   - `PooledFactory` でプールへ返却された時点では `SetActive(false)` になるだけで `Destroy` されず、再貸出時にそのまま再利用できます（そのため上の例のように初回のみ `SetParent` + `Track` します）。
-   - スコープ本体（`LifetimeObject`）が最終的に破棄されるとき（非プール `Factory` の使用終了時、`DestroyRequest` 時、またはプールの破棄時）に、追跡中のすべての `GameObject` が自動的に `Object.Destroy` されます。
+1. **呼んだその場で一旦非表示になる**: `Track` を呼んだ時点で `activeSelf == true` のオブジェクトは即座に `SetActive(false)` へ揃えられます。そのため上の例のように**使用開始フェーズ（`Injection` 等）の中で呼ぶ**と、開始完了時（表示有効化フェーズ）に本体と同時に `SetActive(true)` になります（既に Active 中の個体から途中呼び出しした場合は自動で再表示されないため、必要なら呼び出し側で表示制御してください）。重複登録は無視されます。
+2. **返却・再利用時の同期**: `PooledFactory` で返却されたときは `SetActive(false)` のみで `Destroy` されず、次回の貸出でそのまま再利用されます。
+3. **最終破棄時の `Destroy`**: 非プール `Factory` の終了時、`DestroyRequest` 時、またはプール破棄時に、追跡中の全 `GameObject` が自動的に `Object.Destroy` されます。
 
 ================================================================================
 [G-05] Prefabs, Molds & Preview（Mold・Factory・表示プレビュー）
@@ -749,52 +642,63 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/prefabs-and-molds
 
 # Prefabs, Molds & Preview（Mold・Factory・表示プレビュー）
 
-`DIecast.Prefabs` は、パラメータ注入前の抽象化プレハブ（**`Mold`**）に対してスコープ型と引数契約を事前定義し、`Factory<TDelegate>` / `PooledFactory<TDelegate>` による型安全な動的生成、シーン直接配置、および `ViewBinding` による Editor 表示プレビューを提供する機能群です。
+`DIecast.Prefabs` では、Prefab を型付き引数付きの鋳型（`Mold`）として扱い、**毎回生成（`Factory`）・プール再利用（`PooledFactory`）・シーン直接配置** の 3 パターンと Editor 表示プレビューを提供します。
 
 ---
 
-## 公開型一覧（`DIecast.Prefabs`）
+## どの作り方を選ぶか（3パターンの選択表）
 
-| 型名 | 種別 | 役割 |
-|---|---|---|
-| `MoldAttribute` | `sealed class : Attribute` | `ILifetimeSpawner` 実装クラスの Factory フィールドに付与し、`PrefabRoot` からの拡張子なし論理パス（`[Mold("Folder/Name")]`）を関連付ける。 |
-| `MoldArgumentAttribute` | `sealed class : Attribute` | `LifetimeObject` 派生クラスに付与し、生成時またはシーン配置時に受け取る引数の型（`[MoldArgument(typeof(T))]`、0〜3個）を宣言する。 |
-| `ILifetimeSpawner` | `interface` | `Mold` から子スコープ個体を生成する `MonoBehaviour` が実装するインターフェース。`SpawnConfigure(SpawnerBuilder)` で Factory をバインドする。 |
-| `SpawnerBuilder` | `sealed class` | `SpawnConfigure` に渡されるビルダ。`Register()`（または移行用の `Register(GameObject)`）で `SpawnerInjector` を返す。 |
-| `Factory<TDelegate>` | `sealed class` | 非プールの生成ファクトリ。`Spawn` プロパティ（`TDelegate` 型）を呼び出すたびに新規個体を生成し、使用終了（`EndRequest`）時に破棄する。 |
-| `PooledFactory<TDelegate>` | `sealed class` | プール再利用付きの生成ファクトリ。`Spawn` で待機個体を再利用（無ければ新規作成）し、使用終了（`EndRequest`）時に自動でプールへ返却する。 |
-| `IMoldFactory` | `interface` | `Factory<TDelegate>` と `PooledFactory<TDelegate>` の共通マーカーインターフェース。 |
-| `MoldObjects` | `static class` | 現在読み込まれているシーンの `PrefabCatalog` から、論理パスに対応する元 Prefab の `GameObject` 資産参照を同期取得（`Load(string path)`）する。 |
+| やりたいこと | 使う手段 | 引数の渡し方 | 終了（`EndRequest`）時の挙動 |
+|---|---|---|---|
+| **必要なときだけ作り、終わったら破棄する**（確認ダイアログ等） | `Factory<TDelegate>` | `factory.Spawn(arg1, ...)`（非シリアライズ型も可） | `GameObject` ごと `Destroy` |
+| **何度も出し入れして再利用する**（通知バナー・アイテム・敵等） | `PooledFactory<TDelegate>` | `pool.Spawn(arg1, ...)`（非シリアライズ型も可） | 非表示にしてプールへ返却（2回目以降は `Instantiate`/`Build` なし） |
+| **シーンに最初から定位置で置く**（HUD 基盤・ステージ管理等） | シーン直接配置 `Mold` | シーン上の `MoldMetadata` Inspector で入力（シリアライズ型のみ） | `Destroy`（プールされない） |
 
-*(下位名前空間 `DIecast.Prefabs.Spawning` の `SpawnerInjector`、`DIecast.Prefabs.Molds` の `MoldMetadata` / `MoldSceneBootstrap`、`DIecast.Prefabs.Catalogs` の `PrefabCatalog` / `MoldPath` はフレームワークが管理し、利用者が直接型名を書く必要はありません。)*
+※生成された個体内の部品は、自分がどの手段で作られたかを知る必要はありません。終了するときは常に `hub.End.OnNext(new EndRequest())` を送るだけです。
 
 ---
 
-## 1. `MoldMetadata` と `[MoldArgument]` の契約
+## 1. 動く1セットで見る：Mold 定義 → Factory 生成 → ViewBinding プレビュー
 
-`Mold` 配置フォルダ（既定: `Assets/DIecastMolds`）配下に置かれたすべての Prefab には、Editor の事前生成によってルートの `GameObject` に **`MoldMetadata`** コンポーネントが自動付与されます。
+同じ `BannerContent` 引数型を使って、**Mold のスコープ型・View 部品・Spawner・`Func` 戻り値付きダイアログ** まで 1 続きで動作する構成です。
 
-### スコープ型の設定
+### ① 引数型・スコープ型・View 部品（`Notices/Banner.prefab`）
 
-1. `LifetimeObject` を継承したスコープ型クラスを定義します（**Prefab 内に `LifetimeObject` コンポーネントを直接アタッチしてはいけません**）。
-2. Prefab ルートの `MoldMetadata` Inspector にある **スコープ型** プルダウンから、対象の `LifetimeObject` 派生クラスを選択します。
-3. スコープ型は生成側（Spawner）ではなく **`Mold` 側（`MoldMetadata`）が単一の正本として保持** します。
-
-### `[MoldArgument(typeof(T))]` による引数宣言
-
-生成時に外部から注入するパラメータがある場合、スコープ型クラスに `[MoldArgument(typeof(T))]` を0〜3個宣言します。
+1. `Assets/DIecastMolds/Notices/Banner.prefab` を作成します。
+2. ルートの `MoldMetadata` のスコープ型で `NoticeBannerLifetime` を選びます。
+3. 子に `NoticeBannerView` と任意の UI 部品を付けます（MonoBehaviour は 1 クラス 1 ファイルに分けます）。
 
 ```csharp
+// NoticeTypes.cs
+using System;
+using UnityEngine;
+
+namespace MyApp.Notices
+{
+    [Serializable]
+    public struct BannerContent
+    {
+        public string Title;
+        public Color AccentColor;
+    }
+
+    // Func 戻り値で呼び出し元へ返すハンドル例（別 Mold の子スコープに登録して返す）
+    public sealed class NoticeDialogHandle
+    {
+        public string DialogId { get; }
+        public NoticeDialogHandle(string dialogId) => DialogId = dialogId;
+    }
+}
+```
+
+```csharp
+// NoticeBannerLifetime.cs
 using DIecast.Prefabs;
 using DIecast.Scopes;
 
 namespace MyApp.Notices
 {
-    public sealed record NoticePayload(string Header, string Body);
-    public sealed record NoticeTheme(int AccentCode);
-
-    [MoldArgument(typeof(NoticePayload))]
-    [MoldArgument(typeof(NoticeTheme))]
+    [MoldArgument(typeof(BannerContent))]
     public sealed class NoticeBannerLifetime : LifetimeObject
     {
         protected override void Install(ContainerInstaller installer)
@@ -809,23 +713,41 @@ namespace MyApp.Notices
 }
 ```
 
-#### `[MoldArgument]` の検証ルール
+```csharp
+// NoticeBannerView.cs
+using DIecast.Lifetimes;
+using DIecast.Scopes;
+using UnityEngine;
 
-- **引数個数**: **0〜3個**（4個以上の値を渡したい場合は、意味のある `record` や `readonly struct` にまとめて渡します）。
-- **型の重複禁止**: DI コンテナ内で型ごとに解決するため、**同じ型を複数回宣言すること（例: `int` を2つ）はできません**。意味ごとの専用型で包んでください。
-- **予約型の禁止**: `LifetimeArguments` と `LifecycleEventHub` はフレームワーク管理用のため引数に指定できません。
-- **Factory との集合照合**: `MoldBaker` が、`[MoldArgument]` で宣言された型の集合と、`[Mold]` 付き Factory デリゲートの引数型の集合（`Func` の戻り値型を除く）が過不足なく一致するかを静的に検査します（宣言順とデリゲート引数順が異なっていても型集合が一致していれば解決されます）。
-- **シリアライズ可否と配置制限**: `Factory` / `PooledFactory` 専用で生成する `Mold` には、インターフェースや C# `record` など **Unity がシリアライズできない実行時型も自由に宣言できます**。一方、シーンに直接配置する `Mold` の引数はすべて Unity Inspector でシリアライズ可能な型である必要があります（違反時は配置時点で `PlacedMoldChecker` がエラーを通知します）。
+namespace MyApp.Notices
+{
+    public sealed class NoticeBannerView : MonoBehaviour, IInjectable, IViewBindable
+    {
+        BannerContent content;
 
----
+        public void Injection(InjectableResolver resolver)
+        {
+            resolver.Inject(out content);
+        }
 
-## 2. `ILifetimeSpawner` と `Factory` / `PooledFactory`
+        // 実行時の表示更新と Editor プレビューを1つの定義で兼用する
+        public ViewBinding View => ViewBinding.Of(
+            source: () => content,
+            update: value =>
+            {
+                // TMP_Text や任意の UI へ反映する
+                Debug.Log($"[Banner] {value.Title} ({value.AccentColor})");
+            });
+    }
+}
+```
 
-動的に `Mold` を生成する `MonoBehaviour` は **`ILifetimeSpawner`** を実装します（シーン直下のオブジェクトでも、他の `Mold` の内部部品でも実装可能です）。
+### ② `ILifetimeSpawner` と `Factory` / `PooledFactory`
 
-### プールの有無はフィールドの型で決まる（`0.5.0+` 契約）
+プールの有無はフィールドの型（`Factory` か `PooledFactory` か）で決まります。`Notices/ModalDialog.prefab` 側は `[MoldArgument(typeof(BannerContent))]` を持ち、子スコープの `Install` で `builder.RegisterInstance(new NoticeDialogHandle("modal"))` のように `NoticeDialogHandle` を登録しておきます。
 
 ```csharp
+// NoticeDirector.cs（シーンまたは親 Mold の部品として配置）
 using System;
 using DIecast.Prefabs;
 using UnityEngine;
@@ -834,13 +756,13 @@ namespace MyApp.Notices
 {
     public sealed class NoticeDirector : MonoBehaviour, ILifetimeSpawner
     {
-        // 非プール: Spawn のたびに生成し、EndRequest で Destroy される
+        // 非プール: Spawn のたびに新規生成し、子スコープから解決した NoticeDialogHandle を返す
         [Mold("Notices/ModalDialog")]
-        Factory<Func<NoticePayload, NoticeDialogHandle>> dialogFactory;
+        Factory<Func<BannerContent, NoticeDialogHandle>> dialogFactory;
 
-        // プール再利用: EndRequest でプールへ返却され、次回の Spawn で再利用される
+        // プール再利用: maxRetained は待機個体の上限（既定 64、1 以上必須）
         [Mold("Notices/Banner")]
-        PooledFactory<Action<NoticePayload, NoticeTheme>> bannerPool;
+        PooledFactory<Action<BannerContent>> bannerPool;
 
         public void SpawnConfigure(SpawnerBuilder builder)
         {
@@ -848,22 +770,25 @@ namespace MyApp.Notices
             builder.Register().Inject(out bannerPool, maxRetained: 32);
         }
 
-        public void ShowNotice(NoticePayload payload, NoticeTheme theme)
+        public void ShowBanner(string title, Color color)
         {
-            bannerPool.Spawn(payload, theme);
+            bannerPool.Spawn(new BannerContent { Title = title, AccentColor = color });
         }
 
-        public NoticeDialogHandle OpenModal(NoticePayload payload)
+        public NoticeDialogHandle OpenModal(BannerContent content)
         {
-            return dialogFactory.Spawn(payload);
+            return dialogFactory.Spawn(content);
         }
     }
 }
 ```
 
-### `TDelegate` に指定できるデリゲート型
+### `[MoldArgument]` と `TDelegate` の契約ルール
 
-`Factory<TDelegate>` および `PooledFactory<TDelegate>` の型引数 `TDelegate` には、標準の **`Action` 系（戻り値なし）** または **`Func` 系（生成した子スコープから解決した値を1つ返す）** の0〜3引数を指定します（独自定義の `delegate` 型はエラーになります）。
+- **引数個数**: **0〜3 個**（4 個以上は `record` / `struct` にまとめる）。
+- **同型の重複禁止**: DI コンテナ内で型ごとに解決するため、同じ型（例: `int` 2 個）は指定できません。意味ごとの型で包みます。
+- **予約型**: `LifetimeArguments` と `LifecycleEventHub` は指定不可。
+- **型集合の照合**: `[MoldArgument]` の型集合と `Factory` デリゲート引数の型集合は Rebuild・Play 前・ビルド前に一致検査されます（順番違いは許容）。
 
 | 引数個数 | 戻り値なし（`Action` 系） | 戻り値あり（`Func` 系） |
 |---|---|---|
@@ -872,131 +797,61 @@ namespace MyApp.Notices
 | **2引数** | `Action<T1, T2>` | `Func<T1, T2, TResult>` |
 | **3引数** | `Action<T1, T2, T3>` | `Func<T1, T2, T3, TResult>` |
 
-- **`Func<..., TResult>` の戻り値解決**: 子スコープの使用開始フェーズ（7段階）が完了した直後に、子スコープの DI コンテナから `Resolve<TResult>()` で解決されたインスタンスが返ります（`Register` で登録した `MonoBehaviour` や、`Install` で登録したサービス、`LifecycleEventHub` などを取得できます）。万一 `TResult` がコンテナに未登録で解決に失敗した場合は、生成した個体に自動で `DestroyRequest` が送られてリークを防いだうえで例外が送出されます。
-- **`maxRetained`（最大保持数）**: `PooledFactory<TDelegate>` の `Inject` では `maxRetained`（既定値: `SpawnerInjector.DefaultMaxRetained = 64`、`1` 以上必須）を指定できます。プール待機数が上限を超えている状態で返却された余剰個体は自動的に `Destroy` されます。
-- **生成される個体側の透過性**: 生成された個体の中の部品は、自分が `Factory`・`PooledFactory`・シーン直接配置のどれで作られたかを知る必要がありません。使用を終えるときは常に `LifecycleEventHub.End` へ `new EndRequest()` を送るだけで、`PooledFactory` 由来ならプール返却、それ以外なら破棄が自動選択されます。
-
-### 同じ Spawner 内に同一型の Factory フィールドが複数ある場合
-
-1つの `ILifetimeSpawner` クラスに **まったく同じ閉じた型（例: `PooledFactory<Action<NoticePayload>>` が2つ）** のフィールドを複数持つ場合は、`Inject` の `fieldName` 引数に `nameof(フィールド名)` を渡して対応先を明示します。
+- **`Func` の戻り値**: 7 段階の使用開始完了直後に子スコープから `Resolve<TResult>()` されます。未登録で失敗した場合は生成個体が自動破棄され例外が送出されます。
+- **同じ Spawner 内に同一型の Factory フィールドが複数ある場合**: `Inject` の第2引数に `nameof(フィールド名)` を渡して区別します。
 
 ```csharp
-[Mold("Notices/InfoToast")]
-PooledFactory<Action<NoticePayload>> infoToast;
-
-[Mold("Notices/WarningToast")]
-PooledFactory<Action<NoticePayload>> warningToast;
+[Mold("Notices/InfoBanner")] PooledFactory<Action<BannerContent>> infoBanner;
+[Mold("Notices/WarnBanner")] PooledFactory<Action<BannerContent>> warnBanner;
 
 public void SpawnConfigure(SpawnerBuilder builder)
 {
-    builder.Register().Inject(out infoToast, nameof(infoToast), maxRetained: 16);
-    builder.Register().Inject(out warningToast, nameof(warningToast), maxRetained: 8);
+    builder.Register().Inject(out infoBanner, nameof(infoBanner), maxRetained: 16);
+    builder.Register().Inject(out warnBanner, nameof(warnBanner), maxRetained: 8);
 }
 ```
 
 ---
 
-## 3. シーン直接配置 `Mold`（Placed Molds）
+## 2. シーン直接配置 `Mold`（Placed Molds）
 
-画面レイアウトの固定領域やステージ基盤のように、シーン読み込み時から定位置に1つ存在する `Mold` は、Spawner を書かずに **Prefab をそのままシーン階層へドラッグ＆ドロップして配置** できます。
+固定レイアウト画面やステージ基盤は、Spawner を書かず Prefab を直接シーンへ配置できます。
 
 ```mermaid
-flowchart LR
-    Scene["シーン読み込み\nMoldSceneBootstrap.Awake"] --> Root["RootLifetimeScope 構築"]
+flowchart TB
+    Scene["シーン読み込み"] --> Root["RootLifetimeScope 自動構築"]
     Root --> P1["シーン直下の配置 Mold\n(親 = RootLifetimeScope)"]
     P1 --> P2["配置 Mold 配下に置いた別 Mold\n(親 = 最寄りの親配置 Mold)"]
 ```
 
-### シーン直接配置 `Mold` の規則
-
-1. **起動条件とスコープ階層**: シーン起動時に `activeInHierarchy == true` の配置 `Mold` がそのままの `Transform` 位置で起動します（非アクティブな配置 `Mold` は起動しません）。シーン直下なら `RootLifetimeScope` の子スコープ、別の配置 `Mold` の階層下なら最寄りの親配置 `Mold` の子スコープになります。
-2. **Inspector での引数入力**: シーン上に置いた `Mold` インスタンスの `MoldMetadata` にのみ **引数（置いた Mold の入力）** スロットが表示されます（Prefab アセット側では型一覧のみ表示され値入力はできません）。**すべての引数スロットを入力済みにしないと再生・ビルド前ガードで停止します**（数値の `0` や `false` を意図して渡す場合は左側のチェックボックスをオンにします）。
-3. **非シリアライズ引数型の配置禁止（`0.6.1` 即時検査）**: Unity がシリアライズできない引数型を持つ `Mold` は Factory 専用です。誤ってシーンに置くと、`PlacedMoldChecker` が配置時点で即座に Console エラーを出力します。
-4. **非プール・部品追加制限**: 配置 `Mold` はプールされず、`EndRequest` で破棄されます。また、シーン上のオーバーライドとして配置 `Mold` に後から `MonoBehaviour` を追加することはできません（元の `Mold` Prefab アセット側に追加してください）。
-5. **Prefab 内での `Mold` 入れ子との違い**: **Prefab アセットの内部** に別の `Mold` を入れ子配置することは禁止（`0.6.0`）ですが、**シーン階層上で** ある配置 `Mold` の子として別の独立した `Mold` を並べることは正式にサポートされています。
+1. **起動対象**: シーン起動時に `activeInHierarchy == true` の配置 `Mold` だけがそのままの `Transform` で起動します。
+2. **Inspector 引数入力**: シーン上の `MoldMetadata` に表示される入力スロットをすべて入力済みにします（数値 `0` や `false` を意図して渡す場合は左チェックをオン）。
+3. **非シリアライズ引数は配置不可**: C# `record` やインターフェース等の引数を持つ `Mold` は Factory 専用です。誤ってシーンへ置くと静止 0.3 秒後に Console エラーが出ます。
+4. **部品の追加禁止**: シーン側のオーバーライドとして `MonoBehaviour` を後から追加せず、元の `Mold` Prefab 側へ追加してください。
+5. **Prefab 内入れ子との違い**: Prefab アセット内部への別 `Mold` 入れ子は禁止ですが、シーン階層上で配置 `Mold` の子に別の配置 `Mold` を並べるのは正式対応です。
 
 ---
 
-## 4. `IViewBindable` / `ViewBinding` と Editor 表示プレビュー
+## 3. `ViewBinding` による Editor 表示プレビュー
 
-DI を使う設計では、実行時に値が注入されるまで UI テキストやアイコンが空欄・ダミー表示になりやすく、Prefab 編集時やシーンレイアウト時に完成後の見た目を確認しにくい課題があります。
+`IViewBindable` と `ViewBinding.Of(...)` を実装すると、実行時の表示更新と**再生なしの Editor プレビュー**を共通化できます。
 
-`DIecast.Lifetimes` の **`IViewBindable`** と **`ViewBinding.Of(...)`** を使うと、実行時の表示更新ロジック（第3・第4フェーズ）と **再生なしの Editor 表示プレビュー** を同じ1つの定義で両立できます。
-
-### `IViewBindable` の実装
-
-1〜3個のデータ取得デリゲート（`source` / `source1..3`）と、受け取った値を UI コンポーネントへ反映する `update` デリゲート（および任意で全部品更新後に呼ばれる `updated` コールバック）を `ViewBinding.Of` で記述します。
-
-```csharp
-using DIecast.Lifetimes;
-using DIecast.Scopes;
-using UnityEngine;
-using UnityEngine.UI;
-
-namespace MyApp.Notices
-{
-    [System.Serializable]
-    public struct BannerContent
-    {
-        public string Title;
-        public Color AccentColor;
-    }
-
-    public sealed class NoticeBannerView : MonoBehaviour, IInjectable, IViewBindable
-    {
-        [SerializeField] Text titleLabel;
-        [SerializeField] Image accentBar;
-
-        BannerContent content;
-
-        public void Injection(InjectableResolver resolver)
-        {
-            resolver.Inject(out content);
-        }
-
-        public ViewBinding View => ViewBinding.Of(
-            source: () => content,
-            update: value =>
-            {
-                if (titleLabel != null)
-                {
-                    titleLabel.text = value.Title;
-                }
-                if (accentBar != null)
-                {
-                    accentBar.color = value.AccentColor;
-                }
-            },
-            updated: () =>
-            {
-                // 同一スコープ内の全 View 更新が完了した直後（第4フェーズ）に呼ばれる（省略可）
-            });
-    }
-}
-```
-
-::: warning `IViewBindable` 実装時の重要ルール
-1. **`View` プロパティ取得時はデリゲートを組み立てるだけにする**: Editor ベイク時にも入力型抽出のため `View` プロパティが参照されます。DI されたフィールド（上の `content` など）には `View` ゲッター直下では触れず、必ず `source: () => ...` ラムダの中で読み取ってください。
-2. **`IViewUpdatable` との排他**: 1つの `MonoBehaviour` に `IViewBindable` と `IViewUpdatable` を同時に実装することはできません（事前生成でエラーになります）。また、`ViewBinding.Of` の入力型は Unity Inspector でシリアライズ可能な型（プリミティブ、`string`、`[Serializable]` 構造体/クラス、`UnityEngine.Object` 派生型など）にする必要があります。
+::: warning 実装時の 2 つの制約
+1. `View` ゲッター直下で DI フィールドを読まず、必ず `source: () => content` のラムダ内で読むこと（Editor 事前生成時にも型抽出のため `View` が参照されます）。
+2. 1 つの `MonoBehaviour` に `IViewBindable` と `IViewUpdatable` を併用しないこと。また `source` が返す型は Unity Inspector でシリアライズ可能な型にすること。
 :::
 
-### Prefab モード・シーンでのプレビュー操作
-
-- **Prefab モードでの単体プレビュー**:
-  1. 対象 `Mold` の Prefab を開き、ルートの `MoldMetadata` Inspector にある **表示入力** セクションを開きます（スコープ内の全 `IViewBindable` 部品の入力欄が一箇所に集約表示されます）。
-  2. 確認したいテスト値を入力し、**プレビュー表示** トグルをオンにします。
-  3. 元の Prefab を汚染しない一時複製（`HideAndDontSave`）が Scene ビュー上に描画され、値や階層を編集すると即座に再描画されます。Prefab 保存（Auto Save 含む）時は一時的に外れて保存直後に自動復帰し、再生やコンパイルの前に自動破棄されます。
-- **開いているシーンの配置 `Mold` 一括プレビュー**:
-  - メニューの **SPELs-DIecast > Preview > Show placed Molds in open scenes** で、開いているシーン内のすべての配置 `Mold` にプレビューを一括重畳できます（引数だけで依存が解決できる部品は配置 `Mold` に入力した実引数からそのまま描画されます）。
-  - 解除は **SPELs-DIecast > Preview > Hide all previews** を実行します。
+- **Prefab モードで確認**: Prefab を開き、ルートの `MoldMetadata` Inspector の **表示入力** へ値を入れて **プレビュー表示** をオンにします（元 Prefab を汚染しない一時複製が表示され、保存・再生・コンパイル時に自動で片付きます）。
+- **シーン配置 Mold を一括確認**: **SPELs-DIecast > Preview > Show placed Molds in open scenes**（解除は **Hide all previews**）。※Editor 表示プレビューの Inspector 実操作・Scene ビュー動作はプロジェクト環境差を含め確認を継続中です。
 
 ---
 
-## 5. 到達性カタログと `MoldObjects.Load`
+## 4. `MoldObjects.Load` と未登録パスの確認
 
-- **到達性カタログ（`PrefabCatalog`）**: 各シーンの事前生成時に、シーン上の Spawner と配置 `Mold` から `[Mold("...")]` 参照を辿って到達可能な `Mold` だけが `Assets/SPELs-DIecast/Generated/Catalog_<SceneGUID>.asset` に記録されます。メニューの **SPELs-DIecast > Mold catalog** ウィンドウで、全 `Mold` と各シーンカタログの依存経路（`<Source> → <Member>`）を一覧確認できます。
-- **加算シーン読み込み（Additive Scene Loading）**: 複数シーンを同時に読み込むと各シーンのカタログが統合されます。同一の論理パスが同じ Prefab を指していれば共存でき、アンロード時にはそのシーンの登録分だけが安全に解除されます。
-- **`MoldObjects.Load(string path)`**: 現在読み込まれているシーンのカタログから、論理パスに対応する元 Prefab の `GameObject` アセット参照を辞書検索で返します（`Instantiate` は行いません。また文字列呼び出しだけではビルド収集の起点にならないため、`[Mold]` で到達可能なパスに対して使用します）。
+`MoldObjects.Load("Notices/Banner")` は、現在読み込み中のシーンカタログから論理パスに対応する元 Prefab アセット参照を同期取得します（`Instantiate` は行いません）。
+
+- 文字列引数だけでは到達性収集の起点にならないため、`[Mold]` 経由で到達可能なパスに対して使います（加算シーン読み込み時は各シーンのカタログが統合されます）。
+- 未登録エラーが出た場合は、**SPELs-DIecast > Mold catalog** を開き、対象シーンのカタログに該当パスが載っているか、また `[Mold("...")]` のパス（拡張子なし・大文字小文字一致）を確認してください。
 
 ================================================================================
 [G-06] Events & EventHub（型付きイベント通信とHub検査）
@@ -1006,35 +861,23 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/events
 
 # Events & EventHub（型付きイベント通信とHub検査）
 
-`DIecast.Events` は、個体スコープ単位で分離された不変メッセージ（`EventObject` 派生 `record`）と R3 ストリーム（`EventPort<T>`）による疎結合なイベント通信、要求・応答パターン（`EventExchanger<TReq, TRes>`）、および複数通信路を束ねる `[EventHub]` の静的・登録時検証を提供する機能群です。
+`DIecast.Events` は、個体スコープごとに独立した型付きイベント通信を提供します。
 
----
-
-## 公開型一覧（`DIecast.Events` — コア通信）
-
-| 型名 | 種別 | 役割 |
+| パターン | 使う型 | 向いている場面 |
 |---|---|---|
-| `EventObject` | `abstract record` | すべてのイベントメッセージの基底 `record`。値の不変性と値等価性を保証する。 |
-| `RequestEvent` | `abstract record : EventObject` | 要求イベントの基底 `record`（`EventExchanger` の要求側型制約）。 |
-| `ResponseEvent` | `abstract record : EventObject` | 応答イベントの基底 `record`（`EventExchanger` の応答側型制約）。 |
-| `EventPort<T>` | `class : Subject<T>` | `T : EventObject` を流す R3 `Subject<T>` ベースの型付き通信路。スコープ単位で独立生成される。 |
-| `EventExchanger<TReq, TRes>` | `class`（`[EventHub]`） | `EventPort<TReq>`（`Request`）と `EventPort<TRes>`（`Response`）を対にした要求・応答 Hub。 |
-| `EventExchangerObservable<TReq, TRes>` | `class` | `Subscribe(Func<TReq, TRes>)` で要求に対する応答関数を1行で接続するラッパー。 |
-| `EventHubAttribute` | `sealed class : Attribute` | 複数の `EventPort<T>` や下位 Hub を束ねるクラス/`record` に付与し、`RegisterEventHub<THub>()` による一括登録と検査を有効化する。 |
-| `BuilderExtensions` | `static class` | `IContainerBuilder` に対する `RegisterEvent<TEvent>()` および `RegisterEventHub<THub>()` 拡張メソッド。 |
-| `EventBusExtensions` | `static class` | `Observable<TReq>.Switch<TReq, TRes>(Subject<TRes>)` 拡張メソッド。 |
-
-*(※ `com.unity.inputsystem` 導入時に有効化される Input System 連携の公開型も同じく `DIecast.Events` 名前空間に所属します。詳細は **[Input System Integration](/input-system)** を参照してください。)*
+| **単方向通知** | `EventPort<T>`（`T : EventObject`） | 状態変化・ボタン押下・終了要求など、送りっぱなしの通知 |
+| **要求・応答** | `EventExchanger<TReq, TRes>` | 在庫確認・計算依頼など、要求に対する結果を受け取りたいとき |
+| **複数ポートの集約** | `[EventHub]` 付与クラス / `record` | 関連する 2 つ以上の `EventPort` や下位 Hub を 1 行でまとめて登録・注入したいとき |
 
 ---
 
-## 1. `EventObject` record と `EventPort<T>`（単方向通知）
+## 1. 単方向通知：`EventObject` と `EventPort<T>`
 
-### C# `record` の標準サポート（`IsExternalInit` 同梱）
+すべてのイベントは `EventObject` を継承する `record` として定義します（※`record` は値等価性を持ちますが、内部に `List<T>` 等の参照型メンバーを持たせると内容自体は可変になり得るため、イベントには不変値を持たせることを推奨します）。
 
-Unity 標準のクラスライブラリには C# の `record` や `init` アクセサに必要な `System.Runtime.CompilerServices.IsExternalInit` が含まれていませんが、**`DIecast.Runtime` が公開ポリフィルとして `IsExternalInit` を定義しています**。そのため、利用者のプロジェクト側でポリフィルを自前定義することなく、そのまま `record` でイベントを記述できます。
-
-### 定義・登録・送受信の基本パターン
+::: tip C# `record` と `IsExternalInit` の重複エラー注意
+`DIecast.Runtime` は `System.Runtime.CompilerServices.IsExternalInit` を同梱しているため、通常は自前定義なしで `record` を使えます。ただし、**プロジェクト内や他パッケージに同名の `public` 定義がすでにあるとコンパイル競合（`CS0433` 等）が起きる**ため、競合時はプロジェクト側の重複定義を削除してください。
+:::
 
 ```csharp
 using DIecast.Events;
@@ -1047,10 +890,8 @@ using VContainer.Unity;
 
 namespace MyApp.Counters
 {
-    // 1. EventObject を継承する不変 record として定義する
     public sealed record CountChangedEvent(int CurrentValue) : EventObject;
 
-    // 2. IInstaller でスコープに EventPort<CountChangedEvent> を登録する
     public sealed class CounterEventInstaller : IInstaller
     {
         public void Install(IContainerBuilder builder)
@@ -1059,7 +900,6 @@ namespace MyApp.Counters
         }
     }
 
-    // 3. 送信側・受信側とも EventPort<T> を注入して使う
     public sealed class CounterLogListener : MonoBehaviour, ISubscriberComponent
     {
         EventPort<CountChangedEvent> countChanged;
@@ -1085,16 +925,14 @@ namespace MyApp.Counters
 }
 ```
 
-- **個体スコープ分離**: `CounterEventInstaller` をある `Mold` の `LifetimeObject` に `Install` した場合、`EventPort<CountChangedEvent>` はその個体のコンテナごとに独立したインスタンス（既定 `VContainer.Lifetime.Singleton`＝そのスコープ内で1つ）として生成されます。同じ `Mold` から100個の個体を生成しても、他の個体へイベントが漏れることはありません。
-- **親子スコープ間通信**: 親スコープに登録した `EventPort<T>` は子スコープの部品からもそのまま `resolver.Inject(out port)` で解決できるため、子から親（または同じ親を持つ兄弟間）への通知にも同じ仕組みを使えます。
+- **個体スコープ分離**: 個体の `LifetimeObject` へ登録した `EventPort<T>` はその個体のコンテナごとに独立生成されるため、同じ `Mold` から複数個体を生成しても互いに混線しません。
+- **親子スコープ間通信**: 親スコープへ登録した `EventPort<T>` は子スコープの部品からもそのまま注入できます。
 
 ---
 
-## 2. `EventExchanger<TReq, TRes>` と `Switch`（要求・応答）
+## 2. 要求・応答：`EventExchanger<TReq, TRes>` と `Switch`
 
-「要求イベントを投げて、応答イベントで計算結果や成否を受け取る」という双方向通信には、要求用の `RequestEvent` と応答用の `ResponseEvent` をペアにした **`EventExchanger<TReq, TRes>`** を使います。
-
-`EventExchanger<TReq, TRes>` 自体に `[EventHub]` 属性が付いているため、`builder.RegisterEventHub<EventExchanger<TReq, TRes>>()` を1行呼ぶだけで、`Request` ポート・`Response` ポート・Exchanger 本体がまとめて登録されます。
+`RequestEvent` と `ResponseEvent` を対にした `EventExchanger<TReq, TRes>` を使うと、要求と応答の 2 ポートを `builder.RegisterEventHub<EventExchanger<TReq, TRes>>()` の 1 行で登録できます。
 
 ```csharp
 using DIecast.Events;
@@ -1107,8 +945,8 @@ using VContainer.Unity;
 
 namespace MyApp.Validation
 {
-    public sealed record QuotaCheckRequest(int RequestedAmount) : RequestEvent;
-    public sealed record QuotaCheckResponse(bool Approved, int Remaining) : ResponseEvent;
+    public sealed record QuotaCheckRequest(int RequestId, int RequestedAmount) : RequestEvent;
+    public sealed record QuotaCheckResponse(int RequestId, bool Approved, int Remaining) : ResponseEvent;
 
     public sealed class QuotaInstaller : IInstaller
     {
@@ -1118,7 +956,7 @@ namespace MyApp.Validation
         }
     }
 
-    // 応答側（ハンドラ）: AsObservable().Subscribe(req => res) で簡潔に応答を返す
+    // 応答側: Subscribe で Request を購読して Response を返す
     public sealed class QuotaServiceComponent : MonoBehaviour, ISubscriberComponent
     {
         [SerializeField] int limit = 10;
@@ -1137,13 +975,13 @@ namespace MyApp.Validation
                 {
                     bool ok = req.RequestedAmount <= limit;
                     int rem = ok ? limit - req.RequestedAmount : limit;
-                    return new QuotaCheckResponse(ok, rem);
+                    return new QuotaCheckResponse(req.RequestId, ok, rem);
                 })
                 .AddTo(context.Lifetime);
         }
     }
 
-    // 要求側（クライアント）: Response を購読し、Request.OnNext で要求を発行する
+    // 要求側: Response を購読しておき、Subscribed 以降（応答側も購読済み）に Request を発行する
     public sealed class QuotaRequesterComponent : MonoBehaviour, ISubscriberComponent
     {
         EventExchanger<QuotaCheckRequest, QuotaCheckResponse> quotaExchanger;
@@ -1156,37 +994,46 @@ namespace MyApp.Validation
         public void Subscribe(SubscriptionContext context)
         {
             quotaExchanger.Response
-                .Subscribe(res => Debug.Log($"Approved={res.Approved}, Remaining={res.Remaining}"))
+                .Subscribe(res => Debug.Log($"Id={res.RequestId}, Approved={res.Approved}, Remaining={res.Remaining}"))
                 .AddTo(context.Lifetime);
-        }
 
-        public void RequestQuota(int amount)
-        {
-            quotaExchanger.Request.OnNext(new QuotaCheckRequest(amount));
+            context.Subscribed.Subscribe(() =>
+            {
+                quotaExchanger.Request.OnNext(new QuotaCheckRequest(1, 4));
+            });
         }
     }
 }
 ```
 
-### R3 演算子を挟んで応答する `Switch` 拡張メソッド
+::: warning `EventExchanger` の共有ポート契約（複数要求・並行呼び出し時の注意）
+- `Request` と `Response` は同一スコープ内の**共有ポート**であり、呼び出し元と応答の 1 対 1 の自動対応付けは組み込まれていません。
+- 複数の要求元が並行して使う場合は、上の例のように **`RequestId` 等の相関 ID をイベントへ含めて応答側で返す**設計にしてください。
+- 応答側が購読していない状態で `Request.OnNext` を呼んでも例外にならず応答が返らないだけになります。初期要求は必ず `context.Subscribed` 以降に発行してください。
+:::
 
-要求ストリームに対して `Where` などの R3 フィルタリングを行ってから応答ポートへ流したい場合は、`EventBusExtensions.Switch` を使えます。
+### R3 演算子を挟む `Switch` 拡張メソッド
+
+要求ストリームをフィルタリングしてから応答へ流す場合は `EventBusExtensions.Switch` を使います。
 
 ```csharp
 quotaExchanger.Request
     .Where(req => req.RequestedAmount > 0)
     .Switch(quotaExchanger.Response)
-    .Subscribe(req => new QuotaCheckResponse(req.RequestedAmount <= limit, limit))
+    .Subscribe(req =>
+    {
+        bool ok = req.RequestedAmount <= limit;
+        int rem = ok ? limit - req.RequestedAmount : limit;
+        return new QuotaCheckResponse(req.RequestId, ok, rem);
+    })
     .AddTo(context.Lifetime);
 ```
 
 ---
 
-## 3. `[EventHub]` による複数通信路の集約と静的・登録時検査
+## 3. ポートが増えたら `[EventHub]` で束ねる
 
-機能が増えると、1つの部品に `EventPort<A>`、`EventPort<B>`、`EventPort<C>`…と個別のポートを何個も注入するコードは煩雑になり、`RegisterEvent` の登録漏れも起きやすくなります。
-
-関連する複数の通信路（2つ以上の `EventPort<T>` または下位の `[EventHub]`）を1つのクラスまたはプライマリコンストラクタ付き `record` にまとめ、**`[EventHub]`** 属性を付けることで、`builder.RegisterEventHub<THub>()` 1行で依存ポートごと一括登録できます。
+関連する 2 つ以上の `EventPort<T>` や下位 `[EventHub]` を 1 つのクラス / `record` にまとめ、`[EventHub]` を付けて `builder.RegisterEventHub<THub>()` で一括登録できます。
 
 ```csharp
 using DIecast.Events;
@@ -1200,7 +1047,6 @@ namespace MyApp.DocumentEditor
     public sealed record ExportRequest(string Format) : RequestEvent;
     public sealed record ExportResponse(bool Succeeded) : ResponseEvent;
 
-    // EventPort と入れ子の EventHub (EventExchanger) を1つに束ねる
     [EventHub]
     public sealed record DocumentEventHub(
         EventPort<DocumentSavedEvent> Saved,
@@ -1211,33 +1057,35 @@ namespace MyApp.DocumentEditor
     {
         public void Install(IContainerBuilder builder)
         {
-            // Saved, DirtyChanged, Export (および Request/Response) がすべて一括で検証・登録される
+            // Saved, DirtyChanged, Export (Request/Response 含む) を一括検証・登録
             builder.RegisterEventHub<DocumentEventHub>();
         }
     }
 }
 ```
 
-### `EventHubRegistrationPlan` と `EventHubMetadata` の検査仕様
+### `[EventHub]` でエラーになる条件
 
-`RegisterEventHub<THub>()` の実行時（および Player ビルド時の `EventHubLinkerProcessor` による IL2CPP `link.xml` 生成時）、フレームワークは以下の整合性検査を自動実行し、違反があれば部分登録を行わず即座に例外で中断します。
+検査は **①型構造・循環・深さ上限の検査**（登録時と Player ビルド時の `link.xml` 生成時の両方で実施）と、**②同一 `IContainerBuilder` 内の寿命競合検査**（`RegisterEventHub` 呼び出し時のみ、その Builder の登録状態に対して実施）に分かれています。異常がある場合は部分登録せず例外で中断します。
 
 ```mermaid
-flowchart LR
-    Start["RegisterEventHub&lt;THub&gt;()"] --> Meta["EventHubMetadata 構造検査\n具象型・[Inject]一意・引数2個以上・全引数Port/Hub"]
-    Meta --> Plan["EventHubRegistrationPlan DFS走査\n循環依存検出・入れ子深さ上限(8段)検査"]
-    Plan --> Life["Lifetime 整合性・冪等重複検査\n同一Builder内の寿命衝突を事前検証"]
-    Life --> Commit["一括コンテナ登録\n(異常時は1件も登録せず中断)"]
+flowchart TB
+    Start["RegisterEventHub&lt;THub&gt;()"]
+    Struct["1. 型構造・循環・深さ検査\n(ビルド時にも実施)"]
+    Life["2. Builder 単位の寿命整合・冪等重複排除\n(登録時のみ実施)"]
+    Commit["3. 一括コンテナ登録\n(異常時は1件も登録せず中断)"]
+
+    Start --> Struct --> Life --> Commit
 ```
 
-| 検査項目 | 契約・エラーとなる条件 |
+| 項目 | エラーになる条件 |
 |---|---|
-| **対象型の要件** | `[EventHub]` が付いた非 `abstract` クラス（`record` クラスを含む）であること。`[Inject]` 付きコンストラクタは高々1つまで。 |
-| **最小束ね数（2引数以上）** | 選択されたコンストラクタと基底型を含む `[Inject]` インスタンスメソッドの **合計引数数が2つ以上** であること（1つ以下の場合は単一 `EventPort<T>` を直接使います）。 |
-| **注入可能型の制限** | Hub が受け取るすべての引数は **`EventPort<T>` または別の `[EventHub]` 付与クラス** のみ（一般のサービスクラスを Hub に混ぜることはできません）。 |
-| **循環依存の検出** | 入れ子 Hub 間に `HubA → HubB → HubA` のような循環参照がある場合、依存経路を含むエラーメッセージを出して中断します。 |
-| **入れ子深さ上限** | 入れ子 Hub の階層が **8段以上** に達した場合は異常な構成として中断します。 |
-| **寿命（`VContainer.Lifetime`）整合と冪等性** | `[EventHub(Lifetime.Singleton)]`（既定は `Singleton`）で寿命を指定できます。同じ `IContainerBuilder` に対して同一の `EventPort<T>` や Hub が複数経路から登録された場合、**同じ `Lifetime` であれば自動的に重複排除（冪等）** され、**異なる `Lifetime`（例: `Singleton` と `Transient`）が衝突した場合は両方の登録元を示して例外を送出** します。 |
+| **対象型** | `abstract` クラス、または `[Inject]` コンストラクタが 2 つ以上ある場合。 |
+| **最小束ね数** | 選択コンストラクタと `[Inject]` メソッドの **合計引数が 1 つ以下** の場合（1 ポートだけなら `RegisterEvent<T>()` を使う）。 |
+| **引数の型** | `EventPort<T>` と別 `[EventHub]` 以外の一般クラスを混ぜた場合。 |
+| **循環依存** | `HubA → HubB → HubA` のような循環参照がある場合（依存経路つきで中断）。 |
+| **入れ子深さ上限** | **ルートを含めて 8 個の Hub** を超える深さ（経路上に 8 Hub ある状態で次の Hub を訪問）に達した場合（通常の設計では到達しません）。 |
+| **寿命（`VContainer.Lifetime`）衝突** | 同一 `IContainerBuilder` 内で同じ `EventPort<T>` / Hub が異なる `Lifetime`（例: `Singleton` と `Transient`）で二重登録された場合。同じ `Lifetime` であれば冪等に重複排除されます。 |
 
 ================================================================================
 [G-07] Lifetimes & Pooling（段階同期ライフサイクルと再利用）
@@ -1247,132 +1095,139 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/lifetimes-and-pooling
 
 # Lifetimes & Pooling（段階同期ライフサイクルと再利用）
 
-`DIecast.Lifetimes` は、スコープ内の全部品を7段階の決定的な順序で同期初期化して初期イベントの取りこぼしを防ぎ、DI コンテナを保持したまま貸出期間寿命（`UsageLifetime`）と期間専用 `LifecycleEventHub` だけを切り替える高速・安全なオブジェクトプーリングを提供する機能群です。
+`DIecast.Lifetimes` は、スコープ内の全部品を決まった順序で同期初期化し、プール再利用時には `GameObject` と固定 DI コンテナを保持したまま「1 回の貸出期間（`UsageLifetime`）」と引数だけを差し替えて再利用するための機能群です。
 
 ---
 
-## 公開型一覧（`DIecast.Lifetimes`）
+## 1. 1回の使用開始で何が起きるか（7段階同期＋`Awake` の位置）
 
-| 型名 | 種別 | 役割 |
-|---|---|---|
-| `UsageLifetime` | `sealed class : IDisposable` | 1回の貸出（使用）期間ごとの寿命を表すトークン（`CancellationToken Token`, `bool IsDisposed`）。終了時に破棄され、紐づく全購読を一括解除する。 |
-| `UsageLifetimeExtensions` | `static class` | `IDisposable` リソースや R3 購読を `UsageLifetime` に登録する `.AddTo(context.Lifetime)` 拡張メソッド。 |
-| `IViewUpdatable` | `interface` | 第3フェーズ `UpdateView(ViewContext)` で手続き的に表示を更新する部品の契約（`IViewBindable` とは排他）。 |
-| `IViewBindable` | `interface` | `ViewBinding View { get; }` を公開し、第3フェーズの表示更新と Editor 表示プレビューの両方に対応する契約。 |
-| `ViewBinding` | `abstract class` | `ViewBinding.Of(...)`（1〜3入力）で値の取得元（`source`）と UI 反映処理（`update`）・完了後処理（`updated`）を宣言するクラス。 |
-| `IUsageSubscriber` | `interface` | 第5フェーズ `Subscribe(SubscriptionContext)` で使用期間のイベント購読を登録する契約。 |
-| `IReleasable` | `interface` | 使用終了時の後始末 `Release()` を受け取る契約（登録の逆順で呼ばれる）。 |
-| `IViewUpdater` | `interface` | `IInjectable` + `IViewUpdatable` の複合インターフェース。 |
-| `ISubscriberComponent` | `interface` | `IInjectable` + `IUsageSubscriber` の複合インターフェース。 |
-| `ISubscribingViewUpdater` | `interface` | `IViewUpdater` + `ISubscriberComponent`（注入・表示更新・購読の3つすべてを行う部品用）。 |
-| `ViewContext` | `sealed class` | `UpdateView` に渡される文脈。全 View 更新完了通知 `UpdatedView` と中断 `Fail(Exception)` を持つ。 |
-| `SubscriptionContext` | `sealed class` | `Subscribe` に渡される文脈。貸出期間寿命 `Lifetime`（`UsageLifetime`）、全購読完了通知 `Subscribed`、中断 `Fail(Exception)` を持つ。 |
-| `EndRequest` | `record : RequestEvent` | 現在の使用期間を通常終了する要求（`PooledFactory` 個体はプールへ返却、それ以外は破棄）。 |
-| `DestroyRequest` | `record : RequestEvent` | プール対象であってもプールへ戻さず確実に破棄する強制破棄要求。 |
-| `SpawnRequest` | `record : RequestEvent` | 購読確立後に安全に子生成アクション `Action Factory` を実行するための要求イベント。 |
-| `LifecycleEventHub` | `record`（`[EventHub]`） | `End`（`EventPort<EndRequest>`）・`Destroy`（`EventPort<DestroyRequest>`）・`Spawn`（`EventPort<SpawnRequest>`）を束ねるスコープ標準 Hub。 |
-
----
-
-## 1. 7段階の同期開始フェーズ（`LifecycleRunner`）
-
-Unity 標準の `Awake` / `OnEnable` / `Start` はオブジェクトごとに個別に走るため、「部品 A が `Start` で初期イベントを発行したとき、部品 B がまだ購読を開始しておらずイベントを取りこぼす」「注入前の未初期化状態で一瞬画面に描画される」といった順序不具合が起きやすくなります。
-
-SPELs-DIecast の `LifecycleRunner` は、スコープ内の全対象部品を **フェーズ単位で横並びに同期進行** させ、**全準備が整った最後の第7フェーズで初めて `GameObject` を表示有効化（`SetActive(true)`）** します。
+Unity 標準の `Awake` / `OnEnable` / `Start` はオブジェクトごとに個別に走るため、初期化順の競合や初期イベントの取りこぼしが起きやすくなります。SPELs-DIecast は全対象部品をフェーズごとに横並びで進め、準備が整った最後に `SetActive(true)` します。
 
 ```mermaid
-flowchart LR
-    P1["1. Injection\n全 IInjectable へ依存・引数注入"] --> P2["2. Injected\n全注入完了コールバック発火"]
-    P2 --> P3["3. UpdateView / ViewBinding\n全 View の初期表示反映"]
-    P3 --> P4["4. UpdatedView\n全表示更新完了コールバック発火"]
-    P4 --> P5["5. Subscribe\n全 IUsageSubscriber 購読登録"]
-    P5 --> P6["6. Subscribed\n全購読完了・初期通知・Map貸出"]
-    P6 --> P7["7. 表示有効化 (SetActive true)\nLifecycleState.Active へ遷移"]
+flowchart TB
+    G1["1. 注入フェーズ\nInjection → Injected\n(依存・引数・期間Hubを受け取る)"]
+    G2["2. 表示・購読フェーズ\nUpdateView → UpdatedView → Subscribe → Subscribed\n(非表示のまま表示反映と購読登録を完了)"]
+    G3["3. 表示有効化\nSetActive(true)\n(1.1.0+ 新規Moldはここで初回 Awake)"]
+
+    G1 --> G2 --> G3
 ```
 
 | 順序 | フェーズ | 実行内容と使い分け |
 |---:|---|---|
-| **1** | **`IInjectable.Injection`** | スコープ内の全 `IInjectable` 部品に対して `Injection(InjectableResolver)` を実行し、`EventPort`・サービス・今回の `[MoldArgument]` 引数・期間専用 `LifecycleEventHub` を受け取ります。 |
-| **2** | **`resolver.Injected`** | 全部品の `Injection` が終わった直後に1回だけ発火します。他部品への注入完了を前提とする内部状態の組み立てに使います。 |
-| **3** | **`UpdateView` / `ViewBinding`** | 全 `IViewUpdatable.UpdateView(ViewContext)` および `IViewBindable.View` を実行し、非表示のまま UI テキストやスプライトを最新値へ更新します。 |
-| **4** | **`context.UpdatedView`** | 全部品の初期表示反映が終わった直後に1回だけ発火します（`ViewBinding.Of(..., updated: ...)` もここで呼ばれます）。レイアウト再計算などに適しています。 |
-| **5** | **`IUsageSubscriber.Subscribe`** | 全 `IUsageSubscriber.Subscribe(SubscriptionContext)` を実行し、R3 購読を `.AddTo(context.Lifetime)` に登録します。**このフェーズ完了直後から `SpawnRequest` の実行が解禁されます。** |
-| **6** | **`context.Subscribed`** | スコープ内の **すべての購読者が待機状態に入った直後** に発火します。ここで初期イベントを `OnNext` 発行すれば、同一スコープ内のどの購読者も100%取りこぼしません（`InputMapRequester` の Map 貸出もここで開始されます）。 |
-| **7** | **表示有効化（`SetActive(true)`）** | `LifetimeOwnership` が追跡する視覚 `GameObject` 群を `SetActive(true)` にし、`LifecycleState.Active` へ遷移します。 |
+| **1** | **`IInjectable.Injection`** | 全 `IInjectable` へ依存サービス・`EventPort`・今回の `[MoldArgument]`・期間専用 `LifecycleEventHub` を注入する。 |
+| **2** | **`resolver.Injected`** | 全部品の `Injection` 完了直後に発火。他部品の注入完了を前提とする内部状態の組み立てに使う。 |
+| **3** | **`UpdateView` / `ViewBinding`** | 非表示のまま UI テキストや見た目を今回の値へ更新する（`IViewUpdatable` または `IViewBindable`）。 |
+| **4** | **`context.UpdatedView`** | 全 View 更新完了直後に発火（`ViewBinding.Of(..., updated: ...)` もここ）。レイアウト再計算などに使う。 |
+| **5** | **`IUsageSubscriber.Subscribe`** | R3 購読を `.AddTo(context.Lifetime)` で登録する。完了後に `SpawnRequest` の実行が解禁される。 |
+| **6** | **`context.Subscribed`** | スコープ内の全 `IUsageSubscriber` の購読登録が終わった直後に発火。ここで初期イベントを `OnNext` すると、登録済みの購読者へ漏れなく届く（`InputMapRequester` の Map 貸出もここで開始）。 |
+| **7** | **表示有効化（`SetActive(true)`）** | 追跡中の `GameObject` 群を表示し、使用中状態へ遷移する。 |
 
-::: tip 起動途中の失敗（`Fail` / 例外）時の安全保証
-第1〜第6フェーズの途中で `Fail(exception)` が呼ばれるか未捕捉例外が発生した場合、`LifecycleRunner` は即座に残りの開始フェーズを打ち切り、**たとえ `PooledFactory` 由来の個体であっても不完全な状態のままプールへ戻すことはせず、確実に破棄（`Destroy`）** したうえで例外を送出します。
-:::
+### `1.1.0+` での `Awake` / `OnEnable` の実行タイミング
 
----
+`1.1.0` から新規生成 Mold は非 active で生成されるようになり、**`Awake` の位置が変わりました**。
 
-## 2. 使用終了フェーズと `EndRequest` vs `DestroyRequest`
-
-個体の使用を終えるときは、VContainer の `LifetimeScope.Dispose()` や `Object.Destroy()` を外部から直接呼ぶのではなく、スコープに自動登録されている **`LifecycleEventHub`** に終了要求イベントを送ります。これにより、DI コンテナが生存している状態で安全に後始末が走ります。
-
-### 2種類の終了要求（`0.5.0+` 契約）
-
-| 要求イベント | 送信先ポート | `PooledFactory` で生成された個体 | `Factory` 生成個体 / シーン配置 `Mold` |
+| 状況 | `Awake` | `OnEnable` | 注意点 |
 |---|---|---|---|
-| **`new EndRequest()`** | **`hub.End.OnNext(...)`** | 後始末を実行し、**プールへ返却** する（待機数が `maxRetained` に達している場合のみ破棄） | 後始末を実行し、**`Destroy`（破棄）** する |
-| **`new DestroyRequest()`** | **`hub.Destroy.OnNext(...)`** | プールへ戻さず、後始末の後に **強制的に `Destroy`（破棄）** する | 後始末を実行し、**`Destroy`（破棄）** する |
-
-> **注意**: `IReleasable.Release()` は終了フェーズでフレームワークから部品へ呼ばれる「後始末コールバック」であり、終了を要求するトリガーは `EndRequest`（`hub.End`）です。両者を混同しないよう `0.5.0` で名称が整理されました。
-
-### 終了フェーズ（`EndUse`）の厳密な実行順序
-
-`EndRequest` または `DestroyRequest`（あるいは親スコープの終了）を受け取ると、開始時とは逆方向に次の順序でクリーンアップが行われます。
-
-```mermaid
-flowchart LR
-    E1["1. 子スコープの先行終了\n(Pooled子は返却 / 非Pooled子は破棄)"] --> E2["2. UsageLifetime 破棄\n購読一括解除 (FIFO) & Token Cancel"]
-    E2 --> E3["3. IReleasable.Release()\n部品登録の逆順で後始末"]
-    E3 --> E4["4. 表示無効化\nSetActive(false)"]
-    E4 --> E5["5. 期間専用 Hub 完了化\nOnCompleted() で遅延混入遮断"]
-    E5 --> E6["6. 引数クリア & 空再注入\nフィールド参照を default へ消去"]
-```
-
-1. **所有する全子スコープの先行終了**: 親が購読や状態を消す前に、その親から生成された生存中の子スコープ群をすべて先に終了させます。
-2. **`UsageLifetime` の破棄**: `.AddTo(context.Lifetime)` で登録されたすべての購読・`IDisposable` を登録順（FIFO）に解除し、`context.Lifetime.Token`（`CancellationToken`）をキャンセルします。
-3. **`IReleasable.Release()` の逆順実行**: `IReleasable` を実装した部品の `Release()` を、登録とは逆順（末尾から先頭へ）で呼び出します。
-4. **表示無効化（`SetActive(false)`）**: `LifetimeOwnership` が管理する `GameObject` 群を非表示にします。
-5. **期間専用 `LifecycleEventHub` の完了化（遅延コールバック混入遮断）**:
-   - 各部品の `Injection` で渡される `LifecycleEventHub` は、実は **その貸出期間専用のラッパーインスタンス** です。
-   - 使用終了時にその期間専用 Hub の全ポート（`End` / `Destroy` / `Spawn`）に対して `OnCompleted()` が呼ばれ、旧 `UsageLifetime` との紐づけが切り離されます。
-   - これにより、前の貸出期間中に仕掛けられた遅延 Tween や非同期処理が返却後に遅れて `hub.End.OnNext(...)` を呼んでしまっても、**すでに再貸出されて別用途で動いている次の貸出期間を誤って終了させることが物理的に起こりません**。
-6. **引数クリアとフィールド参照の消去**: `LifetimeArguments.Clear()` で引数スロットを `default` に戻したあと、プール返却対象の個体には `Injected` を発火させずに `Injection` をもう1回走らせ、部品フィールドが握っていた使用引数への参照を自動的に `null` / `default` で上書きしてからプール待機状態へ戻します。
+| **新規生成 Mold（初回）** | **第7フェーズ（表示有効化時）に 1 回だけ実行** | 第7フェーズで 1 回実行 | `Injection`・`UpdateView`・`Subscribe` より後に走るため、依存準備を `Awake` だけに置かないこと。 |
+| **プールからの再貸出（2回目以降）** | **再実行されない** | 第7フェーズで毎回実行 | 毎回初期化したい処理は `Injection` / `UpdateView` / `Subscribe` に書く。 |
+| **開始途中で `Fail` または例外発生** | **呼ばれない**（`OnDestroy` も呼ばれない） | 呼ばれない | プール対象であってもプールへ戻さず `Destroy` される。 |
 
 ---
 
-## 3. `LifetimePool` と親子スコープのプーリング契約
+## 2. 使用終了：`EndRequest` vs `DestroyRequest`
 
-### なぜ `LifetimePool` は高速なのか
+個体を終えるときは `Object.Destroy()` を直接呼ばず、スコープの `LifecycleEventHub` へ要求イベントを送ります。
 
-`PooledFactory<TDelegate>` は Spawner の `GameObject` 上にバインディングごとの独立した `LifetimePool` を保持します。
+| 要求イベント | 送信先 | `PooledFactory` 生成個体 | `Factory` 生成 / シーン配置 Mold |
+|---|---|---|---|
+| **`new EndRequest()`** | `hub.End.OnNext(...)` | 後始末して**プールへ返却**（待機数が `maxRetained` 上限に達していれば破棄） | 後始末して **`Destroy`** |
+| **`new DestroyRequest()`** | `hub.Destroy.OnNext(...)` | プールへ戻さず**強制 `Destroy`** | 後始末して **`Destroy`** |
 
-- **初回貸出時のみ**: `GameObject` の `Instantiate` と VContainer DI コンテナの `Build()` を行います。
-- **2回目以降の再貸出時**: 待機中の `LifetimeObject` を取り出し、**`GameObject` 階層と固定 DI コンテナを一切再構築せず**、`LifetimeArguments.Replace(...)` で引数ボックスの中身だけを差し替え、新しい `UsageLifetime` で `LifecycleRunner.Run`（7段階開始フェーズ）を再実行します。
+### 終了時に起きること（3ステップ要約）
 
-### 親個体がプール対象であるときの子の扱い（親子返却契約）
+1. **子スコープ終了 → `UsageLifetime` 破棄**: 所有する子スコープを先に終わらせたあと、`.AddTo(context.Lifetime)` へ登録された全購読を登録順（FIFO）に解除し、`context.Lifetime.Token` をキャンセルする。
+2. **`IReleasable.Release()`（逆順）→ 非表示化**: `IReleasable` 実装部品の後始末を登録の逆順で呼び、`SetActive(false)` にする。
+3. **旧期間 Hub の完了化 → 引数参照のクリア**: その貸出期間の `LifecycleEventHub` を `OnCompleted()` で閉じ、引数参照を初期化してからプール待機（または破棄）へ移る。
 
-プールされた親個体（例: リスト行やパネル）が内部に `ILifetimeSpawner` を持ち、さらに子個体（例: アイコンやバッジ）を `Spawn` する場合、親が `EndRequest` でプールへ戻るときに次の契約が適用されます。
-
-| 子個体の生成手段 | 親がプールへ返却されるときの子個体の挙動 | 親が次回再貸出されたとき |
-|---|---|---|
-| 子を **`PooledFactory<...>`** で生成していた場合 | 親の終了処理の先頭で子にも終了がかかり、**子は（親インスタンスが保持する）子専用のプールへ返却されて待機** する | 子は自動では復活しない。**親が開始フェーズ等で改めて `Spawn` を呼び直す**（子のプールから即座に再利用される） |
-| 子を **`Factory<...>`** で生成していた場合 | 親の終了処理の先頭で子にも終了がかかり、**子は `Destroy`（破棄）** される | 親が改めて `Spawn` を呼び直して新規生成する |
-
-::: info 子スコープの後始末失敗時のフェイルセーフ
-もし親の終了時にいずれかの子の `Release()` 等で例外が発生した場合、状態不整合を引き継がないよう、親個体もプールへは戻されず自動的に破棄（`Destroy`）されます。
+::: warning 遅延処理（タイマー・非同期）とプール再利用の注意
+- 返却後に遅れて発火する処理は、必ず `context.Lifetime.Token` でキャンセルするか、使用開始時の `LifecycleEventHub` をローカル変数へキャプチャして使ってください。
+- 可変フィールド（`this.lifecycleHub`）を遅延コールバック内から読むと、再貸出後の新しい Hub へ誤って `EndRequest` を送る恐れがあります。
 :::
 
 ---
 
-## 4. 実装例：プール再利用対応コンポーネントの完全形
+## 3. プーリングで省ける処理と親子返却契約
 
-注入（`IInjectable`）・初期表示更新（`IViewBindable`）・購読と終了要求（`IUsageSubscriber`）・後始末（`IReleasable`）を組み合わせた、プール再利用に完全対応する汎用部品の例です。
+`PooledFactory<TDelegate>` は待機中の個体がある限り、**2 回目以降の貸出で `GameObject` の `Instantiate` と VContainer の `Build()` をやり直さず**、引数と `UsageLifetime` を差し替えて開始フェーズだけを再実行します（待機個体が空の場合は新規生成され、`maxRetained` は待機個体の上限です）。
+
+### 親個体がプール対象であるときの子の扱い
+
+| 子の生成手段 | 親が `EndRequest` でプールへ戻るとき | 親が次回再貸出されたとき |
+|---|---|---|
+| 子を **`PooledFactory<...>`** で生成 | 親の終了の先頭で子も終了し、**子は親が持つ子専用プールへ返却**される | 子は自動で復活しない。親が改めて `Spawn` を呼び直す（子プールから再利用） |
+| 子を **`Factory<...>`** で生成 | 親の終了の先頭で子も終了し、**子は `Destroy`** される | 親が改めて `Spawn` を呼び直して新規生成する |
+
+※親の終了時に子の後始末で例外が発生した場合、不整合な状態を引き継がないよう親もプールへ戻さず `Destroy` されます。
+
+---
+
+## 4. 動く 1 セット：プール再利用対応コンポーネント
+
+`Assets/DIecastMolds/UI/StatusBadge.prefab`（`MoldMetadata` で `StatusBadgeLifetime` を選択、子に `StatusBadgeComponent` と `Button` を配置）と、それを貸し出す `StatusBadgeSpawner` の完結例です。
 
 ```csharp
+// StatusBadgeTypes.cs
+using System;
+using DIecast.Events;
+using VContainer;
+using VContainer.Unity;
+
+namespace MyApp.StatusBadges
+{
+    [Serializable]
+    public struct BadgeParameter
+    {
+        public string Label;
+        public int InitialCount;
+    }
+
+    public sealed record BadgeCloseClickedEvent : EventObject;
+
+    public sealed class StatusBadgeInstaller : IInstaller
+    {
+        public void Install(IContainerBuilder builder)
+        {
+            builder.RegisterEvent<BadgeCloseClickedEvent>();
+        }
+    }
+}
+```
+
+```csharp
+// StatusBadgeLifetime.cs
+using DIecast.Prefabs;
+using DIecast.Scopes;
+
+namespace MyApp.StatusBadges
+{
+    [MoldArgument(typeof(BadgeParameter))]
+    public sealed class StatusBadgeLifetime : LifetimeObject
+    {
+        protected override void Install(ContainerInstaller installer)
+        {
+            installer.Install<StatusBadgeInstaller>();
+        }
+
+        protected override void Register(ComponentRegister register)
+        {
+            register.ComponentInChild<StatusBadgeComponent>();
+        }
+    }
+}
+```
+
+```csharp
+// StatusBadgeComponent.cs
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Scopes;
@@ -1382,18 +1237,8 @@ using UnityEngine.UI;
 
 namespace MyApp.StatusBadges
 {
-    [System.Serializable]
-    public struct BadgeParameter
-    {
-        public string Label;
-        public int InitialCount;
-    }
-
-    public sealed record BadgeCloseClickedEvent : EventObject;
-
     public sealed class StatusBadgeComponent : MonoBehaviour, IInjectable, IViewBindable, IUsageSubscriber, IReleasable
     {
-        [SerializeField] Text labelText;
         [SerializeField] Button closeButton;
 
         BadgeParameter parameter;
@@ -1411,21 +1256,22 @@ namespace MyApp.StatusBadges
             source: () => parameter,
             update: value =>
             {
-                if (labelText != null)
-                {
-                    labelText.text = $"{value.Label} ({value.InitialCount})";
-                }
+                // TMP_Text や任意の UI へ反映する
+                Debug.Log($"[Badge] {value.Label} ({value.InitialCount})");
             });
 
         public void Subscribe(SubscriptionContext context)
         {
+            // 今回の貸出専用 Hub をローカル保持して遅延混入を防ぐ
+            LifecycleEventHub currentHub = lifecycleHub;
+
             if (closeButton != null)
             {
                 closeButton.onClick.AddListener(OnCloseButtonClicked);
             }
 
             closeClicked
-                .Subscribe(_ => lifecycleHub.End.OnNext(new EndRequest()))
+                .Subscribe(_ => currentHub.End.OnNext(new EndRequest()))
                 .AddTo(context.Lifetime);
         }
 
@@ -1445,6 +1291,32 @@ namespace MyApp.StatusBadges
 }
 ```
 
+```csharp
+// StatusBadgeSpawner.cs（シーン等に配置）
+using System;
+using DIecast.Prefabs;
+using UnityEngine;
+
+namespace MyApp.StatusBadges
+{
+    public sealed class StatusBadgeSpawner : MonoBehaviour, ILifetimeSpawner
+    {
+        [Mold("UI/StatusBadge")]
+        PooledFactory<Action<BadgeParameter>> badgePool;
+
+        public void SpawnConfigure(SpawnerBuilder builder)
+        {
+            builder.Register().Inject(out badgePool, maxRetained: 16);
+        }
+
+        public void Show(string label, int count)
+        {
+            badgePool.Spawn(new BadgeParameter { Label = label, InitialCount = count });
+        }
+    }
+}
+```
+
 ================================================================================
 [G-08] Input System Integration（新Input System連携）
 Route: /input-system
@@ -1453,135 +1325,70 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/input-system
 
 # Input System Integration（新Input System連携）
 
-SPELs-DIecast は、Unity の新 Input System（`com.unity.inputsystem`）の Action を個体スコープの `EventPort<T>` と貸出期間寿命（`UsageLifetime`）へ安全に橋渡しする拡張連携機能を備えています。
+Unity の新 Input System（`com.unity.inputsystem`）の Action を個体スコープの `EventPort<T>` と貸出期間寿命（`UsageLifetime`）へ橋渡しする任意連携機能です。公開型はすべて **`using DIecast.Events;`** で利用できます。
 
-::: info ステータスと有効化条件
-- 本機能は `0.4.0` で追加された **実験的（Experimental）機能** です（Unity Editor の Play Mode および仮想デバイス `InputTestFixture` 範囲で検証済み）。
-- プロジェクトに `com.unity.inputsystem`（`1.0.0` 以降）が導入されている場合のみ、`.asmdef` の `versionDefines` によって **`DIECAST_INPUT_SYSTEM`** シンボルが自動定義されてコンパイルされます。UI クリック貫通防止ゲートはさらに `com.unity.ugui`（`1.0.0` 以降、**`DIECAST_UGUI`**）が存在する場合に有効になります。
+::: info ステータスと検証範囲
+- 本機能は **実験的（Experimental）機能** です。Unity Editor の Play Mode と仮想デバイス（`InputTestFixture`）の範囲で確認しており、実機ビルド・IL2CPP 環境は未検証です。
+- プロジェクトに `com.unity.inputsystem`（`1.0.0+`）が入っていれば自動有効化されます。UI クリック貫通防止ゲート（`InputUiGate`）はさらに `com.unity.ugui`（`1.0.0+`）が必要です。
 :::
 
 ---
 
-## アセンブリ構成と公開型一覧（名前空間: `DIecast.Events`）
+## 1. 画面切替での選び方（共有 / 排他 / 優先順位）
 
-深さ2公開名前空間の原則に従い、**実行時の Input System 連携の公開型はすべて `DIecast.Events` 名前空間に配置されています**（`using DIecast.Events;` だけで利用できます）。
-
-| アセンブリ | 型名 | 種別 | 役割 |
-|---|---|---|---|
-| `DIecast.Runtime.InputSystem` | `InputMapLeases` | `sealed class : IDisposable` | `InputActionAsset` を内部複製して保持し、参照カウント共有貸出・排他貸出・優先順位・押下フィルタ・Action 購読を一元管理する中核クラス。 |
-| `DIecast.Runtime.InputSystem` | `InputSystemHost` | `sealed class : MonoBehaviour` | Inspector で対象の `InputActionAsset` と `InputMapPriority`（任意）を設定し、`InputMapLeases` を生成・破棄するコンポーネント。 |
-| `DIecast.Runtime.InputSystem` | `InputSystemInstaller` | `class : IInstaller` | `InputSystemHost.Leases`（`InputMapLeases`）をスコープの DI コンテナへ `Singleton` 登録するインストーラ。 |
-| `DIecast.Runtime.InputSystem` | `InputSystemLifetime` | `class : LifetimeObject` | `InputSystemInstaller` と `InputSystemHost` の登録を済ませた基底スコープ型。生成される `<BaseName>InputLifetime` の親クラスにもなる。 |
-| `DIecast.Runtime.InputSystem` | `InputMapRequester` | `sealed class : MonoBehaviour` | Inspector で指定した1つ以上の Map 名を、そのスコープの `UsageLifetime` の間だけ共有または排他（`exclusive`）で借りる部品。 |
-| `DIecast.Runtime.InputSystem` | `InputActionBridge` | `static class` | `Publish<TEvent>(leases, action, port, create)` で Action の `Started` / `Performed` / `Canceled` を `EventPort<TEvent>` へ流す橋渡しクラス。 |
-| `DIecast.Runtime.InputSystem` | `InputPhase` | `enum` | `Started` / `Performed` / `Canceled` の3位相を表す列挙型。 |
-| `DIecast.Runtime.InputSystem` | `InputMapPriority` | `sealed class : ScriptableObject` | 複数 Map が同じ物理キー/ボタンをバインドしている場合の優先順位を **数値ではなく上から順の並び順** で定義するアセット。 |
-| `DIecast.Runtime.InputSystem` | `IInputPressFilter` | `interface` | `bool Blocks(InputAction action, InputAction.CallbackContext context)` で押下開始時にその入力を遮断するか判定するフィルタ契約。 |
-| `DIecast.Runtime.InputSystem` | `InputLeaseTable` | `sealed class` | 共有参照カウントと排他スタックの状態遷移を管理する貸出テーブル。 |
-| `DIecast.Runtime.InputSystem.UI` | `InputUiGate` | `sealed class : MonoBehaviour` | スコープの使用期間中、`UiPressFilter` を `InputMapLeases` に自動登録して UI 上でのクリック貫通を防ぐコンポーネント。 |
-| `DIecast.Runtime.InputSystem.UI` | `UiPressFilter` | `sealed class : IInputPressFilter` | `EventSystem.current.RaycastAll` を用いて UI 上で始まったポインター押下を遮断するフィルタ実装。 |
-
-*(Editor 専用の `DIecast.Editor.InputSystem` アセンブリには、`.inputactions` からのコード生成器 `InputEventGenerator` / `InputEventGeneratorMenu`、重複バインド検査 `InputBindingOverlap`、専用 Inspector `InputMapPriorityEditor` が含まれます。)*
-
----
-
-## 1. `.inputactions` からのイベントコード自動生成
-
-手書きのボイラープレートを減らすため、`.inputactions` アセットからイベント `record`・DI インストーラ・橋渡し `MonoBehaviour`・スコープ型を一括生成できます。
-
-### 手順
-
-1. Project ウィンドウで `.inputactions` アセット（例: `AppControls.inputactions`）を選択します。
-2. メニューの **Assets > SPELs-DIecast > Generate Input Events** を実行します。
-3. `.inputactions` と同じフォルダに次の3ファイルが生成されます（Prefab へシリアライズする Unity の制約に合わせて1クラス1ファイルで出力されます）。
-   - `<名前>InputEvents.cs`: 各 Action に対応する `EventObject` 派生 `record` と `IInstaller`
-   - `<名前>InputBridge.cs`: `InputActionBridge.Publish` で各 Action を `EventPort` へ流す `MonoBehaviour`
-   - `<名前>InputLifetime.cs`: `InputSystemLifetime` を継承し、上記インストーラと Bridge を登録済みにしたスコープ型
-4. 一度生成した後は、`.inputactions` を編集して保存するたびに `InputEventGeneratorPostprocessor` が変更を検知して自動再生成します。
-
-### 自動生成の対象となる Action 型
-
-| Action Type | `expectedControlType` | 生成されるイベント `record` のプロパティ | 扱い |
-|---|---|---|---|
-| **`Button`** | 任意 | `(InputPhase Phase)` | 自動生成される |
-| **`Value`** | `Axis` | `(InputPhase Phase, float Value)` | 自動生成される |
-| **`Value`** | `Integer` | `(InputPhase Phase, int Value)` | 自動生成される |
-| **`Value`** | `Vector2` | `(InputPhase Phase, Vector2 Value)` | 自動生成される |
-| **`Value`** | `Vector3` | `(InputPhase Phase, Vector3 Value)` | 自動生成される |
-| **`PassThrough`** / その他 | 上記以外 | 生成しない（Console に警告を表示） | 必要に応じて手動で `InputActionBridge.Publish` を記述する |
-
-::: warning 利用者側の名前空間に関する注意
-利用者側のスクリプトの名前空間末尾に `InputSystem`（例: `MyApp.InputSystem`）を使わないでください。C# の名前解決規則により `InputSystem` が `UnityEngine.InputSystem.InputSystem` クラスではなく名前空間として解決され、コンパイルエラーの原因になります（生成コードは自動的に `<RootNamespace>.<BaseName>Input` という名前空間になります）。
-:::
-
----
-
-## 2. Action Map 貸出・排他・優先順位の動作規則
-
-Unity 標準の `InputActionMap.Enable()` / `Disable()` を複数画面から直接呼び合うと、「片方のポップアップを閉じた瞬間にまだ開いている別画面の入力まで無効化される」「メニューを開いた瞬間に押しっぱなしだったキーがメニュー側で誤発火する」といった競合が起きます。
-
-`InputMapLeases` は元の `InputActionAsset` を **`Instantiate` で内部複製して EventSystem 等との状態共有を切り離したうえで**、以下の規則で安全に制御します。
+| やりたいこと | 使う設定 | 動き |
+|---|---|---|
+| **通常画面で複数機能が同じ Map を使う** | `InputMapRequester`（`exclusive` OFF） | 参照カウントで共有貸出。最後の 1 つが終了するまで Map は有効のまま。 |
+| **ポーズ・モーダル中だけ背後入力を全部止める** | `InputMapRequester`（`exclusive` ON） | 最後に排他貸出した 1 つの Map だけ有効になり、モーダル終了で直前状態へ自動復帰。 |
+| **複数 Map が同時有効だが特定キー（例: Enter）だけ上を優先したい** | `InputMapPriority` アセット（**Create > SPELs-DIecast > Input Map Priority**） | 数値ではなく**上から順の並び順**で優先度を決め、同一キー競合時は上位 Map のみ通知（別キーは下位にも届く）。 |
+| **uGUI ボタンのクリックが背後の Action に貫通するのを防ぐ** | `InputUiGate` コンポーネント | ポインター押下時に `EventSystem.current.RaycastAll` で同一フレーム判定し、UI 上のクリックを遮断する。 |
 
 ```mermaid
 flowchart TB
-    subgraph ScopeTree["親子スコープによる入力の階層管理"]
-        InputRoot["親: Input Mold (InputSystemLifetime)\nInputSystemHost + InputBridge + InputUiGate"]
-        MainView["子1: メイン画面 Mold\nInputMapRequester (Maps: Navigation)"]
-        ModalDialog["子2: モーダルダイアログ Mold\nInputMapRequester (Maps: Dialog, Exclusive = ON)"]
-    end
+    InputRoot["親: Input Mold (InputSystemLifetime)\nInputSystemHost + Bridge + InputUiGate"]
+    MainView["子1: 通常画面 Mold\nInputMapRequester (共有)"]
+    ModalDialog["子2: モーダル Mold\nInputMapRequester (Exclusive = ON)"]
 
     InputRoot --> MainView
     InputRoot --> ModalDialog
 ```
 
-1. **参照カウントによる共有貸出（`Acquire`）**:
-   - 複数のスコープが同じ Map を共有で借りることができ、最後の1件が返却（`UsageLifetime` 破棄）されたときに初めて Map が Disable されます。
-2. **スタック方式の排他貸出（`AcquireExclusive` / `InputMapRequester` の `exclusive`）**:
-   - ポーズ画面やモーダルダイアログが `exclusive = true` で Map を借りている間は、**最後に排他で借りた1つの Map だけが有効** になり、既存の共有 Map や下位の排他 Map はすべて一時停止します。モーダルが終了して貸出が破棄されると、直前の有効状態へ自動復帰します。
-3. **並び順ベースの優先順位（`InputMapPriority`）**:
-   - Project ウィンドウの **Create > SPELs-DIecast > Input Map Priority** でアセットを作成し、`InputActionAsset` を指定して Map を上から優先順に並べ、`InputSystemHost` に設定します（Inspector 上で同一バインドを持つ Map ペアが自動可視化されます）。
-   - 複数の共有 Map が同時に有効なとき、**同じ物理コントロール（例: `<Keyboard>/enter`）をバインドしている Map 同士では上位の Map だけに通知が届きます**。重なっていない別のキーは下位の Map にも通常どおり届きます。
-4. **押下持ち主の固定と初期押しっぱなし通知の除去**:
-   - 押下の持ち主は **押した瞬間に1回だけ判定され、離す（`Canceled`）まで変わりません**。また `Canceled` はその押下の `Started` / `Performed` を実際に受け取った購読者にだけ届きます。
-   - Map が Enable される前からすでに押されていたコントロール（`control.IsActuated()`）の初期通知はコントロール単位で自動破棄されるため、画面切り替え直後の暴発を防ぎます（切り替え後は一度離して押し直す契約です）。
-5. **更新境界の同期と「購読が先・貸出が後」の解除順序**:
-   - Input System の更新ループ中（`onBeforeUpdate`〜`onAfterUpdate`）に発生した貸出変更は更新完了直後まで遅延適用されます。
-   - `InputMapRequester` は第5フェーズ（`Subscribe`）で全部品の `InputActionBridge.Publish` 購読が登録された後の **第6フェーズ（`context.Subscribed`）で Map 貸出を取得** します。`UsageLifetime` は登録順（FIFO）に破棄されるため、終了時は **「橋渡し購読の解除 → Map の Disable」** の順が保証され、終了処理中の部品へ Disable 由来の `Canceled` が誤配信されません。
+### 押下と画面切替の安全ルール
+- **押しっぱなし暴発防止**: Map が有効になる前から押されていたキー／ボタンの初期通知は自動破棄されます（切り替え後は一度離して押し直す仕様）。
+- **押下持ち主の固定**: 押した瞬間に受け取った購読者へ `Canceled` まで届き、終了時は「橋渡し購読の解除 → Map の Disable」の順で片付きます。
+- **`InputUiGate` の適用条件**: シーンに `EventSystem`（uGUI）が必要で、遮断対象は `Pointer` デバイス入力のみです（キーボードやゲームパッド入力は遮断しません）。既定の `onlyInteractive = true` ではボタン等の操作可能 UI 上の押下のみ遮断し、背景パネル等は通します。
 
 ---
 
-## 3. UI クリック貫通防止ゲート（`InputUiGate` / `UiPressFilter`）
+## 2. 最小サンプルを動かす（`Samples~/InputSystem` 準拠）
 
-Action Map にマウスの左クリックやタップをバインドしている場合、画面上の uGUI ボタンを押したクリックが背後の Action Map にも貫通して反応してしまう問題があります。
+同梱の **InputSystem** サンプル（Map 名: **`Gameplay`**、Action: `Confirm` / `Move`）をそのまま動かす手順です。
 
-`InputSystemHost` を持つスコープ（または子スコープ）の `GameObject` に **`InputUiGate`** コンポーネントをアタッチするだけで、この貫通を防止できます。
+1. Package Manager の SPELs-DIecast から **Samples > InputSystem > Import** を実行します。
+2. Mold フォルダ（既定 `Assets/DIecastMolds`）に `Samples/Input.prefab` を作り、ルートの `MoldMetadata` のスコープ型で `InputSampleLifetime` を選びます。
+3. 子の GameObject に次を付けます：
+   - **`InputSystemHost`**: Action 資産に `SampleInput.inputactions` を設定（Map が 1 つだけなら Priority は空でよい）。
+   - **`InputMapRequester`**: `Maps` に **`Gameplay`** を追加。
+   - **`InputSampleBridge`** と **`InputSampleConsumer`**（実際のゲームでは Consumer を子スコープ側へ置けます）。
+4. Prefab をシーンに配置して Play し、Game ビューをクリックして Enter・WASD・パッドを操作すると、Console に `Confirm ...` / `Move ...` が出力されます。
 
-- **同一フレーム即時判定**: `EventSystem.IsPointerOverGameObject()` の1フレーム遅延を避けるため、押下発生時点のポインター座標で `EventSystem.current.RaycastAll` を直接実行します。
-- **`onlyInteractive` 設定（既定: `true`）**:
-  - `true`（既定）: ヒットした UI 階層に `IPointerClickHandler`・`IPointerDownHandler`・`IBeginDragHandler` のいずれかが存在する場合（ボタン・トグル・スライダー・ドラッグ要素など）のみ遮断します。装飾用の透明パネルや背景テキスト上でのクリックは遮断しません。
-  - `false`: レイキャストにヒットするすべての UI 要素上でポインター押下を遮断します。
-- **非ポインター入力の非干渉**: キーボードやゲームパッドのボタン入力は `Pointer` デバイスではないため、`InputUiGate` によって遮断されません。
+### 同梱サンプルのコード（`InputSampleBridge.cs` / `InputSampleLifetime.cs` / `InputSampleConsumer.cs`）
 
----
-
-## 4. 最小構成サンプル（手動定義・橋渡し・購読）
-
-Package Manager の **Samples > InputSystem** と同じ構成の最小コード例です。
-
-### イベント定義とインストーラ（`InputEvents.cs`）
+> `InputAction.CallbackContext` はコールバック中のみ有効な構造体のため、`ReadValue<Vector2>()` は必ずラムダ内で読んで `record` にコピーします。また、`InputSystemLifetime` を継承する場合は `base.Install` / `base.Register` を必ず呼んでください。
 
 ```csharp
+// InputEvents.cs
 using DIecast.Events;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 
-namespace MyApp.SampleInput
+namespace DIecast.Samples.InputSample
 {
     public record ConfirmInputEvent(InputPhase Phase) : EventObject;
     public record MoveInputEvent(InputPhase Phase, Vector2 Value) : EventObject;
 
-    public class SampleInputEventInstaller : IInstaller
+    public class InputSampleEventInstaller : IInstaller
     {
         public void Install(IContainerBuilder builder)
         {
@@ -1592,20 +1399,17 @@ namespace MyApp.SampleInput
 }
 ```
 
-### Action から `EventPort` への橋渡し（`SampleInputBridge.cs`）
-
-`InputAction.CallbackContext` はコールバック実行中のみ有効な構造体のため、`ReadValue<Vector2>()` などの値読み取りは必ず `create` ラムダの中で行って `record` にコピーします。
-
 ```csharp
+// InputSampleBridge.cs（Prefab の子にアタッチ）
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Scopes;
 using R3;
 using UnityEngine;
 
-namespace MyApp.SampleInput
+namespace DIecast.Samples.InputSample
 {
-    public class SampleInputBridge : MonoBehaviour, ISubscriberComponent
+    public class InputSampleBridge : MonoBehaviour, ISubscriberComponent
     {
         InputMapLeases leases;
         EventPort<ConfirmInputEvent> confirmEvents;
@@ -1620,52 +1424,51 @@ namespace MyApp.SampleInput
 
         public void Subscribe(SubscriptionContext context)
         {
-            InputActionBridge.Publish(
-                leases,
-                leases.Find("Navigation/Confirm"),
-                confirmEvents,
+            InputActionBridge.Publish(leases, leases.Find("Gameplay/Confirm"), confirmEvents,
                 (phase, _) => new ConfirmInputEvent(phase)).AddTo(context.Lifetime);
-
-            InputActionBridge.Publish(
-                leases,
-                leases.Find("Navigation/Move"),
-                moveEvents,
+            InputActionBridge.Publish(leases, leases.Find("Gameplay/Move"), moveEvents,
                 (phase, input) => new MoveInputEvent(phase, input.ReadValue<Vector2>())).AddTo(context.Lifetime);
         }
     }
 }
 ```
 
-### スコープ型と購読側コンポーネント（`SampleInputLifetime.cs` / `SampleInputConsumer.cs`）
+```csharp
+// InputSampleLifetime.cs（Prefab ルートの MoldMetadata で選択）
+using DIecast.Events;
+using DIecast.Scopes;
 
-`InputSystemLifetime` を継承する場合は、必ず `base.Install(installer)` と `base.Register(register)` を呼び出します。
+namespace DIecast.Samples.InputSample
+{
+    public class InputSampleLifetime : InputSystemLifetime
+    {
+        protected override void Install(ContainerInstaller installer)
+        {
+            base.Install(installer);
+            installer.Install<InputSampleEventInstaller>();
+        }
+
+        protected override void Register(ComponentRegister register)
+        {
+            base.Register(register);
+            register.ComponentInChild<InputSampleBridge>();
+            register.ComponentInChild<InputSampleConsumer>();
+        }
+    }
+}
+```
 
 ```csharp
+// InputSampleConsumer.cs（同じ Mold または子スコープの部品にアタッチ）
 using DIecast.Events;
 using DIecast.Lifetimes;
 using DIecast.Scopes;
 using R3;
 using UnityEngine;
 
-namespace MyApp.SampleInput
+namespace DIecast.Samples.InputSample
 {
-    public class SampleInputLifetime : InputSystemLifetime
-    {
-        protected override void Install(ContainerInstaller installer)
-        {
-            base.Install(installer);
-            installer.Install<SampleInputEventInstaller>();
-        }
-
-        protected override void Register(ComponentRegister register)
-        {
-            base.Register(register);
-            register.ComponentInChild<SampleInputBridge>();
-            register.ComponentInChild<SampleInputConsumer>();
-        }
-    }
-
-    public class SampleInputConsumer : MonoBehaviour, ISubscriberComponent
+    public class InputSampleConsumer : MonoBehaviour, ISubscriberComponent
     {
         EventPort<ConfirmInputEvent> confirmEvents;
         EventPort<MoveInputEvent> moveEvents;
@@ -1678,10 +1481,9 @@ namespace MyApp.SampleInput
 
         public void Subscribe(SubscriptionContext context)
         {
-            // 受信側は Input System の API に一切依存せず、純粋な EventPort と R3 演算子だけで記述できる
             confirmEvents
                 .Where(evt => evt.Phase == InputPhase.Performed)
-                .Subscribe(_ => Debug.Log("Confirmed!"))
+                .Subscribe(_ => Debug.Log("Confirm performed"))
                 .AddTo(context.Lifetime);
 
             moveEvents
@@ -1692,6 +1494,22 @@ namespace MyApp.SampleInput
 }
 ```
 
+---
+
+## 3. `.inputactions` からのコード自動生成
+
+上の `Events` / `Bridge` / `Lifetime` の 3 ファイルは、`.inputactions` アセットを選択して **Assets > SPELs-DIecast > Generate Input Events** を実行すると自動生成できます（保存時の自動再生成にも対応。`1.1.1+` では生成器が書いた印のあるファイルのみ上書きし、手書きファイルとの衝突時は警告を出して上書きしません）。
+
+| Action Type | `expectedControlType` | 生成されるイベント `record` |
+|---|---|---|
+| `Button` | 任意 | `(InputPhase Phase)` |
+| `Value` | `Axis` / `Integer` / `Vector2` / `Vector3` | `(InputPhase Phase, float / int / Vector2 / Vector3 Value)` |
+| `PassThrough` / その他 | 上記以外 | 生成しない（警告出力・必要なら手動で `Publish`） |
+
+::: warning 名前空間の衝突に注意
+利用者スクリプトの名前空間末尾に `InputSystem`（例: `MyApp.InputSystem`）を付けると、C# が Unity の `InputSystem` クラスではなく名前空間として解決してコンパイルエラーになります（例のように `InputSample` 等を使ってください）。
+:::
+
 ================================================================================
 [G-09] Diagnostics & Guards（事前生成・静的検査・エラー対処）
 Route: /diagnostics
@@ -1700,64 +1518,75 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/diagnostics
 
 # Diagnostics & Guards（事前生成・静的検査・エラー対処）
 
-SPELs-DIecast は「実行時に初めて気づく設定漏れや型不一致をゼロにする」ことを目標に、**シーンへのオブジェクト配置時点・アセットインポート時点・再生開始直前・Player ビルド時** の多段ガードによって契約違反を静的に検出し、具体的な修正箇所を報告して停止します。
+SPELs-DIecast は、設定漏れや引数の型不一致を実行前に検出して Console やビルドエラーで停止します。
 
 ---
 
-## 1. 多段検証パイプラインの全体像
+## 症状から引く（まずここを確認）
+
+| いま起きている状況 | 最初に見る場所 |
+|---|---|
+| **シーンに Mold を置いたら Console に赤いエラーが出た** | [§3 シーン配置時の検査](#placed-mold-check) / [§5-C 配置 Mold エラー](#error-placed) |
+| **Play ボタンを押したのに再生がキャンセルされた** | Console のエラー文を [§5 エラー逆引き](#error-reference) で検索（`Reload Scene` 無効や引数未入力が多い） |
+| **Player ビルドが中断された** | **SPELs-DIecast > Rebuild open scenes** でシーンを保存し直したうえで [§5-D ビルドエラー](#error-build) を確認 |
+| **Prefab を保存したら入れ子エラーが出た** | [§2 Prefab 内での Mold 入れ子禁止](#nested-mold) |
+
+---
+
+## 1. いつ・どこで検査が走るか
+
+検査は単一の直列フローではなく、以下の 4 つの契機でそれぞれ実行されます。
 
 ```mermaid
-flowchart LR
-    S1["1. シーン配置・編集時 (0.3s)\nPlacedMoldChecker (0.6.1)\n非シリアライズ引数即時エラー"] --> S2["2. Prefab保存・再コンパイル時\nMoldAssetPostprocessor\nMoldBaker.RefreshPrefabs()"]
-    S2 --> S3["3. 手動再生成メニュー\nSPELs-DIecast >\nRebuild open scenes"]
-    S3 --> S4["4. Play Mode 開始直前\nMoldPlayGuard\nReload Scene検査 + 全検証"]
-    S4 --> S5["5. Player ビルド時\nMoldBuildGuard → LifetimeSceneProcessor\n→ EventHubLinkerProcessor (link.xml)"]
+flowchart TB
+    A["シーンに配置・編集後\n(最後の変更から 0.3秒以上静止後)\n非シリアライズ引数を Console 報告"]
+    B["Prefab 保存・再コンパイル時\nMoldMetadata 自動更新・入れ子検査"]
+    C["Play 開始直前\nReload Scene 確認 + Rebuild 自動実行\n(違反時は Play をキャンセル)"]
+    D["Player ビルド時\n全対象シーン照合 + EventHub 検証 + link.xml\n(違反時はビルド中断)"]
+
+    A -.-> C
+    B --> C
+    C --> D
 ```
 
-| 実行タイミング | 担当クラス | 検査・生成される内容 | 違反検出時の挙動 |
-|---|---|---|---|
-| **シーン配置・階層変更・Undo/Redo・シーンを開いた時・コンパイル後** | `PlacedMoldChecker`（`0.6.1`〜） | 開いているシーンに配置された `Mold` が非シリアライズ型の `[MoldArgument]` を持っていないか（または宣言不正がないか）を `0.3秒` デバウンスで即時確認。 | `Debug.LogError` を出力（クリックで該当オブジェクトを選択。修正後に再発するまで同一メッセージの連投を抑止）。 |
-| **Prefab インポート/移動/削除・スクリプト再コンパイル後** | `MoldAssetPostprocessor` → `MoldBaker.RefreshPrefabs()` | `PrefabRoot` 配下の全 `Mold` へ `MoldMetadata` を付与・更新し、入れ子 `Mold` 禁止・Factory 型契約・`[MoldArgument]`・`ViewBinding` 入力スロットをベイク。 | 例外を捕捉して Console に出力。 |
-| **手動メニュー実行** | `MoldBaker.RebuildOpenScenes()` | 全 `Mold` Prefab のベイクに加え、開いている保存済みシーンの到達カタログ（`Catalog_<SceneGUID>.asset`）と `[SPELs-DIecast] Scene Data` を再生成して保存。 | `BuildFailedException` / `InvalidOperationException` を送出。 |
-| **Play Mode 開始直前（`ExitingEditMode`）** | `MoldPlayGuard` | `Disable Scene Reload` が有効でないか確認したうえで `RebuildOpenScenes()` を自動実行。 | **Play Mode への遷移を自動キャンセル**（`EditorApplication.isPlaying = false`）し、エラーを Console に表示。 |
-| **Player ビルド開始時・各シーン処理時・UnityLinker 時** | `MoldBuildGuard` / `LifetimeSceneProcessor` / `EventHubLinkerProcessor` | 有効なビルド対象シーンの全カタログ検証、保存済みシーンとの配置 `Mold` 照合・スタンプ（`EditorOnly` 除外）、全 `[EventHub]` 型検証と IL2CPP 用 `link.xml` 自動出力。 | `BuildFailedException` で **Player ビルドを即座に中断**。 |
+| タイミング | 検査・生成される内容 | 違反時の挙動 |
+|---|---|---|
+| **シーン配置・階層変更・Undo/Redo・シーンを開いた時・コンパイル後** | 開いているシーンの配置 `Mold` に非シリアライズ型の `[MoldArgument]` や宣言不正がないか、**最後の変更から 0.3 秒以上の静止後**に検査（再生・コンパイル・ベイク中は待機）。 | `Debug.LogError` を出力（クリックで該当オブジェクトを選択。修正まで同一連投を抑止）。 |
+| **Prefab 保存・移動・削除・再コンパイル時** | `PrefabRoot` 配下の `MoldMetadata` を更新し、入れ子 `Mold` 禁止・Factory 契約・`[MoldArgument]`・`ViewBinding` を検査。 | 例外を Console に出力。 |
+| **手動メニュー（Rebuild open scenes）** | 全 `Mold` Prefab と開いている保存済みシーンの到達カタログ・`Scene Data` を再生成して保存。 | 例外で中断。 |
+| **Play 開始直前** | `Disable Scene Reload` が有効でないか確認し、`Rebuild open scenes` 相当を自動実行。 | **Play 遷移を自動キャンセル**してエラー表示。 |
+| **Player ビルド時** | ビルド対象シーンの全カタログ・配置 `Mold` 照合・`[EventHub]` 検証と IL2CPP 用 `link.xml` 生成を実行。 | **`BuildFailedException` でビルドを中断**。 |
 
-::: tip カスタムビルドスクリプトを使う場合の注意
-`EditorBuildSettings.scenes` に登録・有効化されていないシーンリストを独自の `BuildPipeline.BuildPlayer(BuildPlayerOptions)` スクリプトから直接ビルドする場合は、`BuildPlayer` を呼ぶ直前に **`MoldBaker.PrepareBuild(options.scenes)`** を呼び出してください。
+::: tip カスタムビルドスクリプトを使う場合
+`EditorBuildSettings.scenes` 以外のシーンを `BuildPipeline.BuildPlayer(BuildPlayerOptions)` で直接ビルドする場合は、直前に **`MoldBaker.PrepareBuild(options.scenes)`** を呼び出してください。
 :::
 
 ---
 
-## 2. Prefab 内での `Mold` 入れ子禁止（`0.6.0`）
+## 2. Prefab 内での `Mold` 入れ子禁止 {#nested-mold}
 
-`0.6.0` より、**`Mold`（`PrefabRoot` 配下の Prefab）の内部に、別の `Mold`（同じく `PrefabRoot` 配下を元アセットに持つ Prefab）を Prefab の入れ子（Nested Prefab）として配置すると、`MoldBaker` が `BuildFailedException` で停止します。**
+**`Mold`（`PrefabRoot` 配下の Prefab）の内部に、別の `Mold`（同じく `PrefabRoot` 配下を元アセットに持つ Prefab）を Prefab の入れ子（Nested Prefab）として配置すると、`BuildFailedException` で停止します。**
 
-### 禁止される理由
-
-1つの `Mold` は「単一の `LifetimeObject` スコープ」を表す単位です。Prefab の内部に別の `Mold` を入れ子にしてしまうと、子の `Mold` 内の部品が親スコープの部品として平坦化されてしまい、子自身のスコープや引数契約が構築されないまま静かに誤動作する原因になるためです。
-
-### 許可される構成と禁止される構成の境界
+1つの `Mold` は「単一の `LifetimeObject` スコープ」の単位です。Prefab 内に別の `Mold` を入れ子にすると、子側のスコープや引数契約が構築されず親スコープへ平坦化されてしまうため禁止されています。
 
 | 構成パターン | 判定 | 理由・代替手段 |
 |---|---|---|
-| `Mold` Prefab の中に **`PrefabRoot` の外にある通常 Prefab**（共通ボタンや装飾パーツ等）を入れ子にする | **許可** | 通常 Prefab は独自のスコープを持たない単なる部品階層として親 `Mold` に統合されるため問題ありません。 |
-| 通常 Prefab を仲介して、そのさらに内側に `PrefabRoot` 配下の `Mold` が入っている | **禁止（エラー）** | 中間 Prefab を経由していても元アセットが `PrefabRoot` 配下であれば検出されます。 |
-| `Mold` のルート自身が、別の `Mold` の **Prefab Variant** である | **許可** | ルート単体のスコープ派生として正当に扱われます。 |
-| **シーン階層上で**、配置した親 `Mold` の子階層に別の独立した `Mold` を配置する | **許可** | シーン上ではそれぞれ独立した親子 DI スコープとして正式に起動します。 |
+| `Mold` Prefab の中に **`PrefabRoot` 外の通常 Prefab**（共通ボタンや装飾パーツ等）を入れる | **許可** | 通常 Prefab は独自スコープを持たない部品階層として統合される。 |
+| 通常 Prefab を仲介して、その内側に `PrefabRoot` 配下の `Mold` が入っている | **禁止（エラー）** | 中間 Prefab 経由でも元アセットが `PrefabRoot` 配下なら検出される。 |
+| `Mold` ルート自身が別 `Mold` の **Prefab Variant** である | **許可** | ルート単体のスコープ派生として扱われる。 |
+| **シーン階層上で**、配置した親 `Mold` の子に別の独立した `Mold` を置く | **許可** | シーン上で独立した親子 DI スコープとして起動する。 |
 
-**修正方法**: 単なる見た目・部品共有用のサブ Prefab であれば `.meta` ごと `PrefabRoot`（既定 `Assets/DIecastMolds`）の外の通常フォルダへ移動してください。独立した DI スコープを持たせたい個体であれば、Prefab の入れ子から外し、シーン上で親子として並べるか親の `ILifetimeSpawner` から `Factory` / `PooledFactory` で生成してください。
+**修正方法**: 見た目・部品共有用のサブ Prefab であれば `.meta` ごと `PrefabRoot`（既定 `Assets/DIecastMolds`）の外へ移動してください。独立スコープを持たせたい場合は Prefab の入れ子から外し、シーン上で親子に並べるか親から `Factory` / `PooledFactory` で生成してください。
 
 ---
 
-## 3. シーン配置時点の非シリアライズ引数即時検査（`0.6.1` `PlacedMoldChecker`）
+## 3. シーン配置時の非シリアライズ引数検査 {#placed-mold-check}
 
-`Factory` / `PooledFactory` からコード経由で生成する `Mold` には、インターフェースや通常の C# `record`・クラスなど Unity Inspector がシリアライズできない型も `[MoldArgument]` に指定できます。しかし、そうした `Mold` をシーンへ直接ドラッグ＆ドロップして配置しても、Inspector 上で引数を入力・保存できないため起動できません。
+`Factory` / `PooledFactory` からコード経由で生成する `Mold` には、インターフェースや通常の C# `record`・クラスなど Unity Inspector がシリアライズできない型も `[MoldArgument]` に指定できます。こうした `Mold` は Inspector で引数を入力・保存できないためシーン直接配置には使えません。
 
-`0.6.1` で追加された **`PlacedMoldChecker`** により、Play ボタンやビルドを押すまで待つことなく、**シーンに置いたその瞬間（`0.3秒` 以内）に Console へエラーが出力** されます。
-
-- Console のエラー行をクリックすると、シーン内の該当する配置 `Mold` オブジェクトが直接選択されます。
-- `MoldMetadata` の Inspector 上でも、**シーンに置かれたインスタンス側にはエラー表示**、**Project ウィンドウの Prefab アセット側には「Factory 専用（シーンには配置不可）」の情報案内** が表示されます。
-- なお、「スコープ型がまだ未選択」「シリアライズ可能な引数スロットがまだ未入力」といった配置直後の作業途中の状態については、作業を邪魔しないよう配置時点では Console エラーを出さず、Inspector 上の案内と再生・ビルド前ガードで検査します。
+- シーンへ配置・編集し、**最後の変更から 0.3 秒以上の静止後**（再生・コンパイル・ベイク中は待機）に自動で検査され、非シリアライズ引数が含まれていると Console にエラーが出ます。
+- Console のエラー行をクリックすると該当オブジェクトが選択されます。`MoldMetadata` Inspector 側でも、シーンインスタンスにはエラー表示、Project の Prefab アセット側には「Factory 専用（シーン配置不可）」の案内が出ます。
+- 「スコープ型未選択」「シリアライズ可能引数の未入力」といった作業途中の状態では配置時の Console エラーを出さず、Play / ビルド前ガードで検査します。
 
 ---
 
@@ -1775,7 +1604,7 @@ flowchart LR
 
 ---
 
-## 5. エラーメッセージと対処法リファレンス
+## 5. エラーメッセージと対処法リファレンス {#error-reference}
 
 ### A. Spawner・`Factory`・`[Mold]` 宣言に関するエラー
 
@@ -1802,21 +1631,21 @@ flowchart LR
 | `大小文字だけ異なるMoldパスがあります` | `PrefabRoot` 内に大文字・小文字だけが異なる同名パスが存在する。 | OS 間の差異を防ぐため、一意なファイル・フォルダ名に整理してください。 |
 | `Missing ScriptがあるためMoldを生成できません` | Prefab またはシーン内に参照切れの `MonoBehaviour`（Missing Script）が残っている。 | Missing Script を削除または修復してください。 |
 
-### C. シーン直接配置 `Mold` に関するエラー
+### C. シーン直接配置 `Mold` に関するエラー {#error-placed}
 
 | 主なエラーメッセージ（要旨） | 原因 | 対処法 |
 |---|---|---|
-| `引数 <Type> は Unity でシリアライズできないので、この Mold はシーンに置けません` | 非シリアライズ型の `[MoldArgument]` を持つ Factory 専用 `Mold` をシーンに配置した（`0.6.1` 即時検査 / 再生・ビルド検査）。 | シーンから削除して `Factory` / `PooledFactory` で生成するか、引数を `[Serializable]` 型に変更してください。 |
+| `引数 <Type> は Unity でシリアライズできないので、この Mold はシーンに置けません` | 非シリアライズ型の `[MoldArgument]` を持つ Factory 専用 `Mold` をシーンに配置した（配置時検査 / 再生・ビルド検査）。 | シーンから削除して `Factory` / `PooledFactory` で生成するか、引数を `[Serializable]` 型に変更してください。 |
 | `配置した Mold のスコープ型が未設定です` | 配置元 Prefab の `MoldMetadata` でスコープ型が未選択。 | 元の Prefab アセット側でスコープ型を選択してください。 |
 | `配置した Mold の引数 <Type> が未入力です` | シーン上の配置 `Mold` の `MoldMetadata` 引数スロットに未入力項目がある。 | シーン上の配置 `Mold` を選択して全スロットに値を入力（`0` や `false` の場合は左チェックをオン）し、シーンを保存してください。 |
 | `配置した Mold の部品は元の Prefab に追加してください` | シーン上の配置 `Mold` インスタンスに対してシーンオーバーライドで `MonoBehaviour` を追加した。 | 追加したコンポーネントを元の `Mold` Prefab アセット側へ適用（Apply）または移動してください。 |
 
-### D. Play Mode・Player ビルド・全体設定に関するエラー
+### D. Play Mode・Player ビルド・全体設定に関するエラー {#error-build}
 
 | 主なエラーメッセージ（要旨） | 原因 | 対処法 |
 |---|---|---|
 | `SPELs-DIecastの起動にはReload Sceneが必要です` | **Enter Play Mode Settings** で `Reload Scene` が無効（`Disable Scene Reload`）になっている。 | **Edit > Project Settings > Editor** で `Reload Scene` を有効にしてください。 |
-| `VContainerSettingsのRootLifetimeScopeにSPELs-DIecastのRootLifetimeScopeが設定されています` | `VContainerSettings` アセットに `RootLifetimeScope` が手動設定されている。 | `VContainerSettings` の `Root Lifetime Scope` を `None`（空欄）に戻してください。 |
+| `VContainerSettingsのRootLifetimeScopeにSPELs-DIecastのRootLifetimeScopeが設定されています` | `VContainerSettings` アセットに SPELs の `RootLifetimeScope` が手動設定されている。 | `VContainerSettings` の `Root Lifetime Scope` 欄から SPELs の `RootLifetimeScope` を外してください。 |
 | `SPELs-DIecastを使うシーンを先に保存してください` | 未保存の新規シーン（Untitled）に配置 `Mold` や `ILifetimeSpawner` を置いたままベイク・再生した。 | シーンを `.unity` ファイルとして保存してから再生してください。 |
 | `シーンとカタログが一致しません` / `Mold の事前生成情報を Editor で再生成してください` | シーン変更後やバージョン更新後にカタログ・メタデータが古いままビルドされた。 | 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンとアセットを保存してください。 |
 | `EventHubの保持設定を生成できません: ...` | `[EventHub]` クラスに引数2個未満、非 `EventPort`/非 Hub 型の混入、循環依存、寿命衝突などの契約違反がある。 | エラー末尾の詳細に従い、該当 `[EventHub]` 型のコンストラクタ引数と `Lifetime` 設定を修正してください。 |
@@ -1827,15 +1656,15 @@ Route: /api-and-changelog
 URL: https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog
 ================================================================================
 
-# Public API & Migration（公開API一覧・変更履歴・移行ガイド）
+# Public API & Migration（公開API・計測・移行）
 
-このページでは、利用者がコード上で直接扱う **深さ2公開名前空間（`DIecast.<機能群>`）の全公開型・主要シグネチャ一覧**、内部下位名前空間（深さ3〜4）の対応表、および **`0.1.0`〜`1.0.0` の変更履歴と破壊的変更の移行表** をまとめます。
+このページでは、利用者がコード上で直接扱う **公開 API 一覧（`1.1+`）**、**Profiler マーカー（`1.0.1+`）**、および **移行・挙動確認が必要なバージョンの要点** をまとめます。全リリースの変更履歴全文は本体リポジトリの [CHANGELOG.md（1.0.0+）](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)（および [0.6.1 以前](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)）を参照してください。
 
 ---
 
-## 1. 深さ2公開 API リファレンス一覧
+## 1. 公開 API 一覧（`using DIecast.<機能群>;`）
 
-### 1.1 `DIecast.Scopes`（アセンブリ: `DIecast.Runtime`）
+### 1.1 `DIecast.Scopes`
 
 | 公開型 | 宣言・継承 | 主な公開 / `protected` メンバー |
 |---|---|---|
@@ -1846,166 +1675,163 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog
 | `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
 | `LifetimeOwnership` | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
 
-### 1.2 `DIecast.Prefabs`（アセンブリ: `DIecast.Runtime`）
+### 1.2 `DIecast.Prefabs`
 
 | 公開型 | 宣言・継承 | 主な公開メンバー |
 |---|---|---|
-| `MoldAttribute` | `[AttributeUsage(Field)]`<br>`public sealed class : Attribute` | `MoldAttribute(string path)`<br>`string Path { get; }` |
-| `MoldArgumentAttribute` | `[AttributeUsage(Class, AllowMultiple = true)]`<br>`public sealed class : Attribute` | `MoldArgumentAttribute(Type type)`<br>`Type Type { get; }` |
+| `MoldAttribute` | `[AttributeUsage(Field)] public sealed class : Attribute` | `MoldAttribute(string path)` / `string Path { get; }` |
+| `MoldArgumentAttribute` | `[AttributeUsage(Class, AllowMultiple = true)] public sealed class : Attribute` | `MoldArgumentAttribute(Type type)` / `Type Type { get; }` |
 | `ILifetimeSpawner` | `public interface` | `void SpawnConfigure(SpawnerBuilder builder)` |
-| `SpawnerBuilder` | `public sealed class` | `SpawnerInjector Register()`<br>`SpawnerInjector Register(GameObject prefab)`（移行用） |
-| `Factory<TDelegate>` | `public sealed class : IMoldFactory`<br>`where TDelegate : Delegate` | `TDelegate Spawn { get; }`（非プール生成） |
-| `PooledFactory<TDelegate>` | `public sealed class : IMoldFactory`<br>`where TDelegate : Delegate` | `TDelegate Spawn { get; }`（プール再利用生成） |
-| `IMoldFactory` | `public interface` | マーカーインターフェース（メンバーなし） |
+| `SpawnerBuilder` | `public sealed class` | `SpawnerInjector Register()`（`Register(GameObject)` は移行用） |
+| `Factory<TDelegate>` | `public sealed class : IMoldFactory where TDelegate : Delegate` | `TDelegate Spawn { get; }`（非プール生成） |
+| `PooledFactory<TDelegate>` | `public sealed class : IMoldFactory where TDelegate : Delegate` | `TDelegate Spawn { get; }`（プール再利用生成） |
 | `MoldObjects` | `public static class` | `static GameObject Load(string path)` |
 
-#### `SpawnerInjector`（`DIecast.Prefabs.Spawning` — `builder.Register()` の戻り値）の `Inject` シグネチャ
+#### `builder.Register().Inject(...)` の呼び出し方
 
 ```csharp
-// 非プール Factory<TDelegate> (TDelegate = Action / Action<T1..T3> / Func<TResult> / Func<T1..T3, TResult>)
-builder.Register().Inject(out Factory<TDelegate> factory, string fieldName = null);
+// 非プール Factory<TDelegate>
+builder.Register().Inject(out dialogFactory);
+builder.Register().Inject(out secondDialogFactory, nameof(secondDialogFactory));
 
-// プール再利用 PooledFactory<TDelegate> (DefaultMaxRetained = 64, maxRetained >= 1)
-builder.Register().Inject(out PooledFactory<TDelegate> factory, string fieldName = null, int maxRetained = 64);
-
-// 素のデリゲート受け取り（非プール、fieldName 指定なし）
-builder.Register().Inject(out Action<...> spawnDelegate);
-builder.Register().Inject(out Func<..., TResult> spawnDelegate);
+// プール再利用 PooledFactory<TDelegate>（maxRetained 既定 64、1 以上必須）
+builder.Register().Inject(out bannerPool, maxRetained: 32);
+builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetained: 8);
 ```
 
-### 1.3 `DIecast.Events` — コア通信（アセンブリ: `DIecast.Runtime`）
+### 1.3 `DIecast.Events`（コア通信）
 
 | 公開型 | 宣言・継承 | 主な公開メンバー |
 |---|---|---|
-| `EventObject` | `public abstract record` | すべてのイベントメッセージの基底 `record` |
-| `RequestEvent` | `public abstract record : EventObject` | 要求イベントの基底 `record` |
-| `ResponseEvent` | `public abstract record : EventObject` | 応答イベントの基底 `record` |
-| `EventPort<T>` | `public class : Subject<T>`<br>`where T : EventObject` | R3 `Subject<T>` の全メンバー（`OnNext(T)`, `Subscribe(...)` 等） |
-| `EventExchanger<TReq, TRes>` | `[EventHub] public class`<br>`where TReq : RequestEvent`<br>`where TRes : ResponseEvent` | `EventPort<TReq> Request { get; }`<br>`EventPort<TRes> Response { get; }`<br>`EventExchangerObservable<TReq, TRes> AsObservable()` |
+| `EventObject` | `public abstract record` | すべてのイベントの基底 `record` |
+| `RequestEvent` / `ResponseEvent` | `public abstract record : EventObject` | `EventExchanger` の要求／応答の基底 `record` |
+| `EventPort<T>` | `public class : Subject<T> where T : EventObject` | R3 `Subject<T>` の全メンバー（`OnNext`, `Subscribe` 等） |
+| `EventExchanger<TReq, TRes>` | `[EventHub] public class` | `EventPort<TReq> Request { get; private set; }`<br>`EventPort<TRes> Response { get; private set; }`<br>`EventExchangerObservable<TReq, TRes> AsObservable()` |
 | `EventExchangerObservable<TReq, TRes>` | `public class` | `IDisposable Subscribe(Func<TReq, TRes> func)` |
-| `EventHubAttribute` | `[AttributeUsage(Class, Inherited = false)]`<br>`public sealed class : Attribute` | `EventHubAttribute(Lifetime lifetime = Lifetime.Singleton)`<br>`Lifetime Lifetime { get; }` |
-| `BuilderExtensions` | `public static class` | `static RegistrationBuilder RegisterEvent<TEvent>(this IContainerBuilder builder, Lifetime lifetime = Lifetime.Singleton) where TEvent : EventObject`<br>`static RegistrationBuilder RegisterEventHub<THub>(this IContainerBuilder builder)` |
-| `EventBusExtensions` | `public static class` | `static EventExchangerObservable<TReq, TRes> Switch<TReq, TRes>(this Observable<TReq> current, Subject<TRes> next)` |
+| `EventHubAttribute` | `[AttributeUsage(Class, Inherited = false)] public sealed class : Attribute` | `EventHubAttribute(Lifetime lifetime = Lifetime.Singleton)` |
+| `BuilderExtensions` | `public static class` | `RegisterEvent<TEvent>(this IContainerBuilder, Lifetime = Singleton)`<br>`RegisterEventHub<THub>(this IContainerBuilder)` |
+| `EventBusExtensions` | `public static class` | `Switch<TReq, TRes>(this Observable<TReq>, Subject<TRes>)` |
 
-### 1.4 `DIecast.Events` — Input System 任意連携（`DIECAST_INPUT_SYSTEM` / `DIECAST_UGUI`）
+### 1.4 `DIecast.Events`（Input System 任意連携・実験的）
 
-| アセンブリ | 公開型 | 宣言・主な公開メンバー |
+| アセンブリ | 公開型 | 主な公開メンバー |
 |---|---|---|
-| `DIecast.Runtime.InputSystem` | `InputPhase` | `public enum { Started, Performed, Canceled }` |
+| `DIecast.Runtime.InputSystem` | `InputPhase` | `enum { Started, Performed, Canceled }` |
 | `DIecast.Runtime.InputSystem` | `IInputPressFilter` | `bool Blocks(InputAction action, InputAction.CallbackContext context)` |
-| `DIecast.Runtime.InputSystem` | `InputActionBridge` | `static IDisposable Publish<TEvent>(InputMapLeases leases, InputAction action, EventPort<TEvent> port, Func<InputPhase, InputAction.CallbackContext, TEvent> create) where TEvent : EventObject` |
-| `DIecast.Runtime.InputSystem` | `InputMapLeases` | `InputMapLeases(InputActionAsset source, InputMapPriority priority = null)`<br>`InputMapPriority Priority { get; set; }`<br>`InputAction Find(string mapAndAction)` / `bool IsActive(string mapName)`<br>`IDisposable Acquire(string mapName)` / `IDisposable AcquireExclusive(string mapName)`<br>`IDisposable AddFilter(IInputPressFilter filter)`<br>`IDisposable Subscribe(InputAction action, Action<InputPhase, InputAction.CallbackContext> handler)` |
-| `DIecast.Runtime.InputSystem` | `InputMapPriority` | `ScriptableObject`: `IReadOnlyList<string> Maps { get; }`, `InputActionAsset Reference { get; }`, `int RankOf(string mapName)`, `static InputMapPriority Create(params string[] topToBottom)` |
-| `DIecast.Runtime.InputSystem` | `InputLeaseTable` | `event Action Changed`, `int ExclusiveCount { get; }`, `IDisposable Acquire(string mapName, bool exclusive = false)`, `bool IsActive(string mapName)`, `IEnumerable<string> ActiveMaps()`, `int SharedCountOf(string mapName)` |
-| `DIecast.Runtime.InputSystem` | `InputSystemHost` | `MonoBehaviour`: `InputMapLeases Leases { get; }` |
-| `DIecast.Runtime.InputSystem` | `InputSystemInstaller` | `IInstaller`: `void Install(IContainerBuilder builder)` |
-| `DIecast.Runtime.InputSystem` | `InputSystemLifetime` | `LifetimeObject`: `Install` / `Register` で `InputSystemInstaller` と `InputSystemHost` を登録 |
-| `DIecast.Runtime.InputSystem` | `InputMapRequester` | `MonoBehaviour, ISubscriberComponent`: 指定 Map をスコープの使用期間中貸出 |
-| `DIecast.Runtime.InputSystem.UI` | `UiPressFilter` | `UiPressFilter(bool onlyInteractive = true)`, `bool Blocks(...)` |
-| `DIecast.Runtime.InputSystem.UI` | `InputUiGate` | `MonoBehaviour, ISubscriberComponent`: スコープ使用期間中に `UiPressFilter` を有効化 |
+| `DIecast.Runtime.InputSystem` | `InputActionBridge` | `static IDisposable Publish<TEvent>(leases, action, port, create)` |
+| `DIecast.Runtime.InputSystem` | `InputMapLeases` | `Find(string)`, `IsActive(string)`, `Acquire(string)`, `AcquireExclusive(string)`, `AddFilter(IInputPressFilter)`, `Subscribe(...)`, `Priority` |
+| `DIecast.Runtime.InputSystem` | `InputMapPriority` | `IReadOnlyList<string> Maps`, `InputActionAsset Reference`, `RankOf(string)`, `Create(params string[])` |
+| `DIecast.Runtime.InputSystem` | `InputSystemHost` / `InputSystemInstaller` / `InputSystemLifetime` / `InputMapRequester` | `InputSystemHost.Leases`、基底スコープ型、Map 貸出部品 |
+| `DIecast.Runtime.InputSystem.UI` | `InputUiGate` / `UiPressFilter` | uGUI 上のポインター押下貫通防止ゲート |
 
-### 1.5 `DIecast.Lifetimes`（アセンブリ: `DIecast.Runtime`）
+### 1.5 `DIecast.Lifetimes`
 
 | 公開型 | 宣言・継承 | 主な公開メンバー |
 |---|---|---|
-| `UsageLifetime` | `public sealed class : IDisposable` | `CancellationToken Token { get; }`<br>`bool IsDisposed { get; }`<br>`void Dispose()` |
+| `UsageLifetime` | `public sealed class : IDisposable` | `CancellationToken Token { get; }` / `bool IsDisposed { get; }` / `Dispose()` |
 | `UsageLifetimeExtensions` | `public static class` | `static T AddTo<T>(this T resource, UsageLifetime lifetime) where T : IDisposable` |
-| `IViewUpdatable` | `public interface` | `void UpdateView(ViewContext context)` |
-| `IViewBindable` | `public interface` | `ViewBinding View { get; }` |
-| `ViewBinding` | `public abstract class` | `static ViewBinding Of<T1>(Func<T1> source, Action<T1> update, Action updated = null)`<br>`static ViewBinding Of<T1, T2>(Func<T1> source1, Func<T2> source2, Action<T1, T2> update, Action updated = null)`<br>`static ViewBinding Of<T1, T2, T3>(Func<T1> source1, Func<T2> source2, Func<T3> source3, Action<T1, T2, T3> update, Action updated = null)` |
-| `IUsageSubscriber` | `public interface` | `void Subscribe(SubscriptionContext context)` |
-| `IReleasable` | `public interface` | `void Release()` |
-| `IViewUpdater` | `public interface` | `: IInjectable, IViewUpdatable` |
-| `ISubscriberComponent` | `public interface` | `: IInjectable, IUsageSubscriber` |
-| `ISubscribingViewUpdater` | `public interface` | `: IViewUpdater, ISubscriberComponent` |
-| `ViewContext` | `public sealed class` | `LifecycleCompletion UpdatedView { get; }`<br>`void Fail(Exception exception)` |
-| `SubscriptionContext` | `public sealed class` | `UsageLifetime Lifetime { get; }`<br>`LifecycleCompletion Subscribed { get; }`<br>`void Fail(Exception exception)` |
-| `EndRequest` | `public record : RequestEvent` | `new EndRequest()`（通常終了：プール返却または破棄） |
-| `DestroyRequest` | `public record : RequestEvent` | `new DestroyRequest()`（強制破棄：プール対象でも破棄） |
-| `SpawnRequest` | `public record : RequestEvent` | `new SpawnRequest(Action Factory)` |
-| `LifecycleEventHub` | `[EventHub] public record` | `EventPort<EndRequest> End`<br>`EventPort<DestroyRequest> Destroy`<br>`EventPort<SpawnRequest> Spawn` |
+| `IViewUpdatable` / `IViewBindable` | `public interface` | `UpdateView(ViewContext)` / `ViewBinding View { get; }`（同一部品で排他） |
+| `ViewBinding` | `public abstract class` | `ViewBinding.Of<T1..T3>(source..., update, updated = null)` |
+| `IUsageSubscriber` / `IReleasable` | `public interface` | `Subscribe(SubscriptionContext)` / `Release()` |
+| `IViewUpdater` / `ISubscriberComponent` / `ISubscribingViewUpdater` | `public interface` | `IInjectable` との複合インターフェース |
+| `ViewContext` / `SubscriptionContext` | `public sealed class` | `UpdatedView`・`Lifetime`・`Subscribed`・`Fail(Exception)` |
+| `EndRequest` / `DestroyRequest` / `SpawnRequest` | `public record : RequestEvent` | 通常終了・強制破棄・子生成要求 |
+| `LifecycleEventHub` | `[EventHub] public record` | `End`, `Destroy`, `Spawn` |
 
-### 1.6 Editor 公開型および深さ3〜4下位名前空間（参考）
+### 1.6 カスタムビルド用 Editor API（`DIecast.Editor`）
 
-利用者が通常のアプリケーションロジックで直接記述する必要はありませんが、カスタムビルドパイプラインや内部構造の理解に役立つ公開型・下位名前空間の一覧です。
-
-| 名前空間（深さ） | 主な配置型 | 用途 |
-|---|---|---|
-| `DIecast.Editor`（Editor） | `MoldBaker`, `MoldSettings`, `MoldBuildGuard` | `MoldBaker.RebuildOpenScenes()`, `MoldBaker.PrepareBuild(scenePaths)`, `MoldSettings.PrefabRoot` |
-| `DIecast.Editor.Processing`（Editor） | `LifetimeSceneProcessor`, `EventHubLinkerProcessor` | ビルド時のシーン処理・IL2CPP `link.xml` 生成パイプライン |
-| `DIecast.Editor.Inspectors`（Editor） | `MoldCatalogWindow` | カタログ一覧 EditorWindow |
-| `DIecast.Editor.InputSystem`（Editor） | `InputEventGenerator`, `InputEventGeneratorMenu`, `InputBindingOverlap`, `InputMapPriorityEditor` | `.inputactions` コード生成と重複バインド解析 |
-| `DIecast.Scopes.Roots`（深さ3） | `RootLifetimeScope` | シーンルート用 `LifetimeObject` 実装 |
-| `DIecast.Prefabs.Spawning`（深さ3） | `SpawnerInjector` | `SpawnerBuilder.Register()` の戻り値（`Inject` メソッド群） |
-| `DIecast.Prefabs.Molds`（深さ3） | `MoldMetadata`, `MoldSceneBootstrap`, `FactoryBinding` | Prefab / シーンにシリアライズされる事前生成メタデータ |
-| `DIecast.Prefabs.Catalogs`（`.Entries` 深さ3〜4） | `PrefabCatalog`, `MoldPath`, `MoldEntry`, `MoldDependency` | `Assets/SPELs-DIecast/Generated/Catalog_<SceneGUID>.asset` のデータ構造 |
-| `DIecast.Events.Registration`（深さ3） | `EventHubMetadata` | `[EventHub]` の構造解析メタデータ |
-| `DIecast.Lifetimes.Lifecycle`（`.Phases` 深さ3〜4） | `LifecycleRunner`, `LifecycleState`, `LifecycleParticipants`, `LifecycleCompletion` | 7段階同期ライフサイクル実行器と完了通知トークン |
-| `DIecast.Lifetimes.Pooling`（`.Storage` 深さ3〜4） | `LifetimePool`, `LifetimeArguments`, `LifetimePoolStorage<T>` | 固定 DI コンテナ再利用プールと引数差し替えストレージ |
+- `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)` — CI やカスタム `BuildPipeline.BuildPlayer` の直前に呼ぶ事前生成エントリ。
 
 ---
 
-## 2. 破壊的変更の移行ガイド
+## 2. Profiler マーカー一覧（`1.0.1+`）
 
-### 2.1 `0.4.x` 以前 → `0.5.0+` への API 書き換え対応表
+Editor と Development ビルドでのみ `ProfilerCategory.Scripts` として記録されます（Release ビルドではオーバーヘッドなし）。
 
-`0.5.0` で Factory 型・プール登録メソッド・使用終了要求の名前が統一されました。旧 API は廃止されているため、以下の対応表に従って書き換えたあと **SPELs-DIecast > Rebuild open scenes** を実行してください。
+| マーカー名 | 計測対象区間 |
+|---|---|
+| `SPELs-DIecast.Spawn` | Factory の `Spawn` 呼び出し全体（新規なら生成・構築・使用開始、再利用なら使用開始） |
+| `SPELs-DIecast.CreateScope` | スコープの GameObject 作成から `Build` まで（`Spawn` の内側） |
+| `SPELs-DIecast.Build` | VContainer のコンテナ構築（`CreateScope` とシーン開始の内側） |
+| `SPELs-DIecast.BeginUse` | 使用開始（`Injection` から表示有効化まで） |
+| `SPELs-DIecast.End` | 使用終了の後始末と、プール返却または破棄 |
+| `SPELs-DIecast.SceneStart` | シーン開始時の Root 構築と配置 Mold の起動 |
 
-| 項目 | 旧 API（`0.4.x` 以前 — 廃止） | 現行 API（`0.5.0` 〜 `0.6.1+`） |
-|---|---|---|
-| **戻り値なし Factory（0〜3引数）** | `ActionFactory`<br>`ActionFactory<T1>` / `<T1, T2>` / `<T1, T2, T3>` | `Factory<Action>`<br>`Factory<Action<T1>>` / `Factory<Action<T1, T2>>` / `Factory<Action<T1, T2, T3>>` |
-| **戻り値あり Factory（0〜3引数）** | `Factory<TResult>`<br>`Factory<T1, TResult>` / `<T1, T2, TResult>` / `<T1, T2, T3, TResult>` | `Factory<Func<TResult>>`<br>`Factory<Func<T1, TResult>>` / `Factory<Func<T1, T2, TResult>>` / `Factory<Func<T1, T2, T3, TResult>>` |
-| **プール再利用 Factory と `Inject`** | `Factory<...>` + `builder.RegisterPooled(n).Inject(out factory)`<br>または `builder.RegisterPooled().Inject(out factory)` | **`PooledFactory<TDelegate>`** + **`builder.Register().Inject(out factory, maxRetained: n)`**（既定 `64`） |
-| **スコープ型指定（`0.3.0` で移行済）** | `builder.Register<TScope>()` / `builder.RegisterPooled<TScope>(n)` | スコープ型は Prefab ルートの `MoldMetadata` で選択し、コード側は **`builder.Register()`** のみ記述 |
-| **使用終了要求イベントとポート** | `ReleaseRequest` / `hub.Release` | **`EndRequest`** / **`hub.End`**（`IReleasable.Release()` は後始末コールバックのまま継続） |
-
-### 2.2 その他の版を跨ぐ移行ポイントと保存形式番号
-
-| 跨ぐバージョン | 必要な移行対応 | `MoldMetadata` 保存形式 |
-|---|---|---|
-| **`0.6.1` → `1.0.0`** | 対応不要（コードは `0.6.1` から変更なし）。`OpenUPM` から導入する場合は、`manifest.json` の依存を Git URL から `"com.stonekiln.spels-diecast": "1.0.0"` に変え、`scopedRegistries` の `scopes` に `com.stonekiln` を足す。 | `5`（再生成不要） |
-| **`0.5.x` → `0.6.0` / `0.6.1`** | `Mold` Prefab 内に別の `Mold` を Prefab 入れ子にしている箇所があれば、サブ Prefab を `PrefabRoot` 外へ移動するか独立した `Mold` として分離する。また非シリアライズ引数を持つ `Mold` がシーンに誤配置されていれば `PlacedMoldChecker`（`0.6.1`）のエラーに従い `Factory` 生成へ切り替える。 | `5` |
-| **`0.4.x` → `0.5.0`** | 上表の Factory / `EndRequest` 書き換え後、`FactoryType` 文字列更新のため **SPELs-DIecast > Rebuild open scenes** で再ベイクして保存する。 | `5`（要再ベイク） |
-| **`0.3.0` → `0.3.1`** | `ProjectSettings/SPELs-DIecast.json` 未設定時の既定フォルダが `Assets/SPELs-DIecast/Prefabs` から **`Assets/DIecastMolds`** へ変更。既存フォルダを `.meta` ごと `Assets/DIecastMolds` へ移動するか、Project Settings で旧パスを明示指定する。 | `5` |
-| **`0.2.x` → `0.3.0`** | スコープ型に `[MoldArgument(typeof(T))]` を付与し、各 `Mold` Prefab の `MoldMetadata` でスコープ型を選択したうえで **Rebuild open scenes** を実行する。 | `4` → `5`（要再生成） |
-| **`0.1.0` → `0.2.0` / `0.2.1`** | 保存形式更新のため **Rebuild open scenes** を実行してシーンを保存する。 | `2` → `4`（要再生成） |
+::: tip 計測時の注意
+VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにスタックトレースを取得します（Player ビルドでも有効になり得ます）。SPELs-DIecast の処理時間を計測するときは、**`EnableDiagnostics` の on / off 両方で確認してください**。
+:::
 
 ---
 
-## 3. バージョン別変更履歴（`0.1.0` 〜 `1.0.0`）
+## 3. バージョニング方針と移行ガイド
 
-### `1.0.0`
-- **正式版**: コードは `0.6.1` から変更なし（保存形式 `5` のまま、再生成不要）。`OpenUPM`（`com.stonekiln.spels-diecast`）から導入でき、Package Manager の My Registries で版の一覧と更新を扱える。ドキュメントの主をこのリファレンスサイトにし、`package.json` の `documentationUrl` から開ける。`1.0.0` 以降は、互換を壊す変更で major、機能の追加で minor、修正で patch を上げる。
+`1.0.0` 以降は **SemVer** に従います（互換を壊す変更で major、機能追加で minor、修正・調整で patch）。
 
-### `0.6.1`
-- **シーン配置 `Mold` の非シリアライズ引数即時検査（`PlacedMoldChecker`）を追加**: Unity がシリアライズできない型の `[MoldArgument]` を持つ `Mold` をシーンへ置いた時点で Console にエラーを出力（クリックで該当オブジェクトを選択、同一エラーの重複連投を抑制）。`MoldMetadata` Inspector にも配置インスタンス側はエラー、Prefab アセット側は「Factory 専用」の案内を表示。
+### 3.1 移行・挙動確認が必要な版の一覧
 
-### `0.6.0`
-- **破壊的変更 — Prefab 内での `Mold` 入れ子禁止**: `PrefabRoot` 配下の `Mold` の中に別の `Mold` が（直接または通常 Prefab 経由で）入れ子になっている場合、子スコープが作られず平坦化される誤動作を防ぐため `MoldBaker` が `BuildFailedException` で停止するよう変更。
+| 版 | 確認・移行内容 | 保存形式 / 再生成 |
+|---|---|---|
+| **`1.1.1`** | セキュリティ・堅牢性修正（Input 生成物のエスケープ・手書きファイル保護、`IReadOnlyList` 読み取り専用ラッパー化等）。挙動・API 変更なし。 | `5`（再生成不要） |
+| **`1.1.0`** | **挙動変更**: 新規生成 Mold を非 active で生成し、初回 `Awake` / `OnEnable` が第7フェーズ（注入・UpdateView・購読後の表示時）に 1 回だけ走るよう変更。`Awake` が注入前に走る前提のコードは見直しが必要。 | `5`（再生成不要） |
+| **`1.0.1`〜`1.0.4`** | Profiler マーカー追加（`1.0.1`）、使用開始・終了時の一時メモリ割当削減（`1.0.2`〜`1.0.3`）、Editor 事前生成・診断待ち時間短縮（`1.0.4`）。挙動・API 変更なし。 | `5`（再生成不要） |
+| **`1.0.0`** | 正式版リリース・OpenUPM 標準導入対応（`0.6.1` から実装・保存形式を維持）。 | `5`（再生成不要） |
+| **`0.6.0`〜`0.6.1`** | Prefab 内での `Mold` 入れ子禁止（`0.6.0`）、配置時非シリアライズ引数検査（`0.6.1`）。サブ Prefab は `PrefabRoot` 外へ移動。 | `5` |
+| **`0.4.x` → `0.5.0`** | 下記 §3.2 の API 書き換え後、**Rebuild open scenes** を実行。 | `5`（**要再生成**） |
+| **`0.3.0`〜`0.3.1`** | スコープ型を `MoldMetadata` へ移設（`0.3.0`）、既定フォルダを `Assets/DIecastMolds` へ変更（`0.3.1`）。 | `4` → `5`（**要再生成**） |
 
-### `0.5.0`
-- **破壊的変更 — `Factory<TDelegate>` / `PooledFactory<TDelegate>` への統一**: デリゲート（`Action` / `Func` 0〜3引数）を包む2型に整理し、`RegisterPooled` を廃止して `Register().Inject(out pooledFactory, maxRetained: 64)` に一本化。
-- **破壊的変更 — `EndRequest`（`hub.End`）への改名**: `IReleasable.Release` との混同を避けるため終了要求を `EndRequest` / `LifecycleEventHub.End` に改名（`DestroyRequest` は強制破棄として継続）。
-- **親子プーリング契約の明文化**: プール対象の親が返却される際、子が先に終了し `PooledFactory` の子は子のプールへ返却・`Factory` の子は破棄され、再貸出時の子再開は親が手動で `Spawn` を呼び直す契約を確立（要再ベイク）。
+### 3.2 `0.4.x` 以前 → `0.5.0+`（`1.1+`）API 書き換え表
 
-### `0.4.0`
-- **新 Input System 連携（`DIECAST_INPUT_SYSTEM` / `DIECAST_UGUI`、実験的）を追加**: `InputMapLeases` による参照カウント共有貸出・排他貸出・`InputMapPriority` 優先順位・初期押しっぱなし除去・`InputActionBridge`・UI クリック貫通防止 `InputUiGate`・`.inputactions` からのコード生成（**Assets > SPELs-DIecast > Generate Input Events**）と `InputSystem` サンプルを追加。
-- **Player ビルド時の配置 `Mold` 起動修正**: ビルド処理中のシーンで Prefab インスタンス情報が剥がれる問題に対し、保存済みシーンとの階層照合で配置 `Mold` を特定するよう修正。`EditorOnly` オブジェクトをビルド用カタログから除外。
+| 項目 | 旧 API（廃止） | 現行 API（`0.5.0+` / `1.1+`） |
+|---|---|---|
+| 戻り値なし Factory | `ActionFactory` / `ActionFactory<T1..T3>` | `Factory<Action>` / `Factory<Action<T1..T3>>` |
+| 戻り値あり Factory | `Factory<TResult>` / `Factory<T1..T3, TResult>` | `Factory<Func<TResult>>` / `Factory<Func<T1..T3, TResult>>` |
+| プール再利用 Factory | `Factory<...>` + `builder.RegisterPooled(n).Inject(out f)` | `PooledFactory<TDelegate>` + `builder.Register().Inject(out f, maxRetained: n)` |
+| スコープ型指定 | `builder.Register<TScope>()` | Prefab の `MoldMetadata` で選択しコード側は `builder.Register()` のみ |
+| 使用終了要求 | `ReleaseRequest` / `hub.Release` | `EndRequest` / `hub.End` |
 
-### `0.3.2`
-- 引数スロットへの値入力をシーン配置 `Mold` インスタンスの Inspector のみに限定し、Prefab アセット側は引数型一覧の表示のみに整理（Prefab 側の古い入力済みフラグが配置先へ引き継がれないよう改善）。
+================================================================================
+[AI-01] AI エージェント向け実装ガードレール（SPELs-DIecast 1.1+）
+Source: ai-context/01-ai-guardrails.md (llms-full.txt only / excluded from site HTML & search)
+================================================================================
 
-### `0.3.1`
-- **破壊的変更 — `Mold` 配置フォルダの既定値を `Assets/DIecastMolds` に変更**（生成物フォルダ `Assets/SPELs-DIecast/Generated` は不変）。Project Settings からの確認ダイアログ付きフォルダ作成に対応。配置 `Mold` 内の通常入れ子 Prefab 誤判定を修正。
+# AI エージェント向け実装ガードレール（SPELs-DIecast 1.1+）
 
-### `0.3.0`
-- **破壊的変更 — シーン直接配置 `Mold` 対応と `MoldMetadata` へのスコープ型保持（保存形式 `5`）**: `SpawnerBuilder.Register<TScope>()` を廃止し、Prefab ルートの `MoldMetadata` でスコープ型を選択する方式へ移行。`[MoldArgument(typeof(T))]` による型照合、シーン配置 `Mold` の複数同時プレビュー（**SPELs-DIecast > Preview**）、スコープ型の `link.xml` 保護を追加。
+このセクションは、SPELs-DIecast を使って Unity コードを生成・保守する AI エージェントが**取り違えやすい制約・禁止パターン**をまとめた補足です（人間向け HTML ページには出力されず、`llms-full.txt` にのみ結合されます）。
 
-### `0.2.1`
-- Prefab モードの表示プレビューを `Mold` ルート単位に集約し、元の Prefab 編集時・保存（Auto Save 含む）後の自動再描画と部品別折りたたみ UI を改善。
+## 1. 廃止済み旧 API を生成しない
 
-### `0.2.0`
-- `IViewBindable` と `ViewBinding.Of`（1〜3入力）および Prefab モードの Scene ビュー表示プレビュー、`MoldMetadata` のツリー形式 Inspector を追加（保存形式 `4`）。
+`0.5.0` 以降（現行 `1.1+`）で廃止された以下の API は使用禁止です。
 
-### `0.1.0`
-- `SPELs-DIecast`（`com.stonekiln.spels-diecast`）として独立 UPM パッケージ化（MIT License）。`DIecast.Runtime` / `DIecast.Editor` 分離、`ProjectSettings/SPELs-DIecast.json` 設定、固定生成先 `Assets/SPELs-DIecast/Generated`、`IsExternalInit` 同梱、`Basic` サンプルを追加。
+| 廃止済み（生成禁止） | 現行 API（`1.1+`） |
+|---|---|
+| `builder.Register<TScope>()` | `builder.Register().Inject(out factory)` |
+| `builder.RegisterPooled<TScope>(...)` | `builder.Register().Inject(out pooledFactory, maxRetained: 64)` |
+| `ActionFactory<...>` | `Factory<Action<...>>` / `Factory<Func<..., TResult>>` |
+| `ReleaseRequest` / `hub.Release` | `EndRequest` / `hub.End` |
+
+- プール有無はフィールドの型（`Factory<TDelegate>` vs `PooledFactory<TDelegate>`）で決まります。`maxRetained` は `PooledFactory` の `Inject` 呼び出しにのみ指定します（1 以上、既定 64）。
+
+## 2. ライフサイクルと `Awake` / `Destroy` の禁止パターン
+
+- **`Destroy(gameObject)` を直接呼ばない**: スコープ内の部品が自身を終了するときは必ず `hub.End.OnNext(new EndRequest())`（または強制破棄時は `hub.Destroy.OnNext(new DestroyRequest())`）を発行します。直接 `Destroy` するとプール返却・子スコープ終了・`UsageLifetime` 破棄がバイパスされます。
+- **`Awake` の時期（`1.1.0+`）**: 新規生成 Mold は非 active で生成され、**`Injection → Injected → UpdateView → UpdatedView → Subscribe → Subscribed` のあと、最後の表示有効化で初回 `Awake` が走ります**。注入より前に `Awake` が走ることを前提にした初期化は書かないでください。また、プール再利用（2回目以降）では `Awake` は再実行されません。
+- **可変引数は毎回 `Injection(InjectableResolver)` で受け取る**: 固定 DI コンテナ内の `Singleton` コンストラクタで初回生成時の引数をキャッシュすると、プール再貸出時に古い値が残ります。
+- **購読は必ず `.AddTo(context.Lifetime)`**: `destroyCancellationToken` 等の `GameObject` 破棄寿命に紐づけるとプール返却時に解除されず二重購読になります。
+- **非同期・遅延処理と旧期間 Hub**: 遅延処理（タイマーや非同期コールバック）がプール再利用後に発火すると危険です。必ず `context.Lifetime.CancellationToken` で停止するか、使用開始時の `LifecycleEventHub` をローカル変数へ保持して呼んでください（可変フィールドから次回貸出の Hub を読まないこと）。
+
+## 3. 名前空間と `using` の原則
+
+- 利用者コードで必要な公開型はすべて深さ2の4名前空間に配置されています：
+  - `DIecast.Scopes`
+  - `DIecast.Prefabs`
+  - `DIecast.Events`（**Input System / uGUI 連携の全公開型も `DIecast.Events` 所属**）
+  - `DIecast.Lifetimes`
+- `DIecast.Runtime.*` や深さ3〜4の下位名前空間、および `LifetimeObject` の `internal` メソッド（`Prepare` / `BuildPrepared` / `BeginUse` 等）を直接参照しないでください。
+- 自前コードの名前空間に `InputSystem` という末尾名を使うと Unity の `InputSystem` クラスと衝突してコンパイルエラーになるため避けてください（例: `MyGame.InputSample` のようにする）。
+
+## 4. Unity 設定・互換性の注意点
+
+- **`VContainerSettings`**: SPELs の `RootLifetimeScope` を `VContainerSettings` の Root Lifetime Scope 欄へ指定しないでください（既存 VContainer 用の独自 Root がある場合はそれを削除する必要はありません）。
+- **`IsExternalInit`**: SPELs-DIecast は `System.Runtime.CompilerServices.IsExternalInit` を同梱します。プロジェクト内や他パッケージに同名の `public` 定義があると競合するため、重複定義があれば削除してください。
+- **Prefab 内 Mold 入れ子禁止**: 1つの Mold Prefab 内に別の `MoldMetadata` を入れ子で配置すると静的検査でエラーになります。動的子要素は `Factory` / `PooledFactory` で生成するか、シーン直接配置で親子階層を組んでください。
+- **MonoBehaviour 1クラス1ファイル**: Prefab やシーンにアタッチする `LifetimeObject` 派生型や部品 `MonoBehaviour` は必ずクラス名と同名の `.cs` ファイルに分けてください。
