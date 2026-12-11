@@ -204,7 +204,7 @@ flowchart TB
 2. 1 つの `MonoBehaviour` に `IViewBindable` と `IViewUpdatable` を併用しないこと。また `source` が返す型は Unity Inspector でシリアライズ可能な型にすること。
 :::
 
-- **Prefab モードで確認**: Prefab を開き、ルートの `MoldMetadata` Inspector の **表示入力** へ値を入れて **プレビュー表示** をオンにします（元 Prefab を汚染しない一時複製が表示され、保存・再生・コンパイル時に自動で片付きます）。
+- **Prefab モードで確認**: Prefab を開き、ルートの `MoldMetadata` Inspector の **View inputs**（表示入力）へ値を入れて **Preview** のトグルをオンにします（元 Prefab を汚染しない一時複製が表示され、保存・再生・コンパイル時に自動で片付きます）。
 - **シーン配置 Mold を一括確認**: **SPELs-DIecast > Preview > Show placed Molds in open scenes**（解除は **Hide all previews**）。※Editor 表示プレビューの Inspector 実操作・Scene ビュー動作はプロジェクト環境差を含め確認を継続中です。
 
 ---

@@ -142,6 +142,7 @@ export default defineConfig({
           },
           { text: 'Input System', link: '/input-system' },
           { text: '診断・ガード', link: '/diagnostics' },
+          { text: 'エラー解説', link: '/errors' },
           { text: 'API・移行', link: '/api-and-changelog' },
         ],
         sidebar: [
@@ -167,6 +168,7 @@ export default defineConfig({
             items: [
               { text: 'Input System Integration', link: '/input-system' },
               { text: 'Diagnostics & Guards', link: '/diagnostics' },
+              { text: 'Error Reference（エラー解説）', link: '/errors' },
               { text: 'Public API & Migration', link: '/api-and-changelog' },
             ],
           },
@@ -220,6 +222,7 @@ export default defineConfig({
               { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
               { text: 'Input System Integration', link: '/input-system' },
               { text: 'Diagnostics & Guards', link: '/diagnostics' },
+              { text: 'Error Reference（エラー解説）', link: '/errors' },
               { text: 'Public API & Migration', link: '/api-and-changelog' },
             ],
           },

@@ -339,7 +339,7 @@ namespace DIecast.Samples.Basic
 
 1. Mold 配置フォルダ（既定: `Assets/DIecastMolds`）配下に `Samples/Hello.prefab` を作成します（フルパス: `Assets/DIecastMolds/Samples/Hello.prefab`）。
 2. `Hello.prefab` の子に空の `GameObject` を作成し、`HelloGreeter` コンポーネントをアタッチして保存します。
-3. Prefab インポート時の自動処理（または **SPELs-DIecast > Rebuild open scenes**）により、`Hello.prefab` のルートに `MoldMetadata` が自動付与されます。`Hello.prefab` のルートを選択し、`MoldMetadata` の **スコープ型** プルダウンから `HelloLifetime` を選択して保存します。
+3. Prefab インポート時の自動処理（または **SPELs-DIecast > Rebuild open scenes**）により、`Hello.prefab` のルートに `MoldMetadata` が自動付与されます。`Hello.prefab` のルートを選択し、`MoldMetadata` の **Scope type**（スコープ型）プルダウンから `HelloLifetime` を選択して保存します。
 4. シーンを作成して保存し、シーン内の空の `GameObject` に `HelloSpawner` をアタッチしてシーンを保存します。
 5. **Play** ボタンを押すと、再生直前にシーンのカタログ生成と静的検証が自動実行され、Console に `Hello, SPELs-DIecast` と出力されます。
 
@@ -841,7 +841,7 @@ flowchart TB
 2. 1 つの `MonoBehaviour` に `IViewBindable` と `IViewUpdatable` を併用しないこと。また `source` が返す型は Unity Inspector でシリアライズ可能な型にすること。
 :::
 
-- **Prefab モードで確認**: Prefab を開き、ルートの `MoldMetadata` Inspector の **表示入力** へ値を入れて **プレビュー表示** をオンにします（元 Prefab を汚染しない一時複製が表示され、保存・再生・コンパイル時に自動で片付きます）。
+- **Prefab モードで確認**: Prefab を開き、ルートの `MoldMetadata` Inspector の **View inputs**（表示入力）へ値を入れて **Preview** のトグルをオンにします（元 Prefab を汚染しない一時複製が表示され、保存・再生・コンパイル時に自動で片付きます）。
 - **シーン配置 Mold を一括確認**: **SPELs-DIecast > Preview > Show placed Molds in open scenes**（解除は **Hide all previews**）。※Editor 表示プレビューの Inspector 実操作・Scene ビュー動作はプロジェクト環境差を含め確認を継続中です。
 
 ---
@@ -1527,7 +1527,7 @@ SPELs-DIecast は、設定漏れや引数の型不一致を実行前に検出し
 | いま起きている状況 | 最初に見る場所 |
 |---|---|
 | **シーンに Mold を置いたら Console に赤いエラーが出た** | [§3 シーン配置時の検査](#placed-mold-check) / [§5-C 配置 Mold エラー](#error-placed) |
-| **Play ボタンを押したのに再生がキャンセルされた** | Console のエラー文を [§5 エラー逆引き](#error-reference) で検索（`Reload Scene` 無効や引数未入力が多い） |
+| **Play ボタンを押したのに再生がキャンセルされた** | Console のエラーの ID（`SPELS…`）を [§5 エラー逆引き](#error-reference) と [Error Reference](/errors) で検索（`Reload Scene` 無効や引数未入力が多い） |
 | **Player ビルドが中断された** | **SPELs-DIecast > Rebuild open scenes** でシーンを保存し直したうえで [§5-D ビルドエラー](#error-build) を確認 |
 | **Prefab を保存したら入れ子エラーが出た** | [§2 Prefab 内での Mold 入れ子禁止](#nested-mold) |
 
@@ -1606,49 +1606,58 @@ flowchart TB
 
 ## 5. エラーメッセージと対処法リファレンス {#error-reference}
 
+例外と Console の警告・エラーは、**英語のメッセージ**に `SPELS0007` のような **ID** と解説ページの URL が付いて出ます（1.1.2 から。文章は英語だけ）。ID ごとの発生条件・原因・直し方・よくある例は、**[Error Reference（エラー解説）](/errors)** にあります。Console の ID を検索すれば、そのまま該当の解説に着きます。以下は、状況ごとの入口です。
+
+::: tip 1.1.1 以前のメッセージ（日本語）から来た場合
+旧版の日本語の文章は、次の対応で ID に置き換わりました。語句で `Contains` していたテストやログの監視は、ID（例: `SPELS0058`）で調べる形に直してください。
+:::
+
 ### A. Spawner・`Factory`・`[Mold]` 宣言に関するエラー
 
-| 主なエラーメッセージ（要旨） | 原因 | 対処法 |
-|---|---|---|
-| `所有コンポーネントにILifetimeSpawnerが必要です` | `Factory` / `PooledFactory` または `[Mold]` フィールドを持つ `MonoBehaviour` が `ILifetimeSpawner` を実装していない。 | クラス宣言に `: ILifetimeSpawner` を追加し、`SpawnConfigure(SpawnerBuilder)` で `Inject` してください。 |
-| `Mold属性がありません` / `Mold属性は対応するFactoryフィールドに付けてください` | Factory フィールドに `[Mold("...")]` が無いか、Factory 以外のフィールドに `[Mold]` が付いている。 | すべての `Factory<TDelegate>` / `PooledFactory<TDelegate>` フィールドに `[Mold("論理パス")]` を付与してください。 |
-| `Factoryは書き込み可能なインスタンスフィールドにしてください` | Factory フィールドに `readonly` や `static` が付いている。 | `static` / `readonly` 修飾子を外してください。 |
-| `未対応のFactory型です` / `Factory の型引数は Action か Func（引数0〜3個）にしてください` | 旧版の型、4引数以上のデリゲート、または独自 `delegate` 型を指定している。 | `Factory<TDelegate>` または `PooledFactory<TDelegate>` に、`Action` / `Action<T1..T3>` / `Func<TResult>` / `Func<T1..T3, TResult>` を指定してください。 |
-| `同じ型の引数は複数指定できません。意味ごとの型で包んでください` | `Action<int, int>` のように同一型が複数並んでいる（または `[MoldArgument]` に同一型が重複している）。 | 各引数を意味ごとの `record` や `readonly struct` に包んで型を区別するか、1つのパラメータ型にまとめてください。 |
-| `基底クラスのFactoryフィールドを同名で隠蔽できません` | 継承元と派生クラスで同名の Factory フィールドを宣言している。 | フィールド名が継承階層内で一意になるよう改名してください。 |
-| `Moldパスは拡張子なしの相対パスにしてください` / `対応するPrefabがありません` | `[Mold]` パスに先頭 `/` や `.prefab` が付いているか、`PrefabRoot` 配下に該当 Prefab が存在しない。 | `[Mold("Sample/Item")]` のように拡張子なし相対パスで記述し、`<PrefabRoot>/Sample/Item.prefab`（大文字・小文字一致）を配置してください。 |
-| `Factory が参照する Mold <path> のスコープ型が未設定です` | 参照先 `Mold` Prefab の `MoldMetadata` でスコープ型が選ばれていない。 | 該当 Prefab を開き、ルートの `MoldMetadata` で `LifetimeObject` 派生クラスを選択して保存してください。 |
-| `Mold <path> の [MoldArgument] と Factory 引数が一致しません` | スコープ型の `[MoldArgument]` 型集合と Factory デリゲートの入力引数型集合に過不足がある。 | スコープ型の `[MoldArgument(typeof(T))]` と Factory の引数型（`Func` の戻り値型を除く）を一致させてください。 |
+- [`SPELS0059`](/errors#spels0059) `[Mold]` が Factory 以外のフィールドに付いている
+- [`SPELS0062`](/errors#spels0062) Factory フィールドに `[Mold]` が無い
+- [`SPELS0060`](/errors#spels0060) 所有コンポーネントに `ILifetimeSpawner` が無い
+- [`SPELS0061`](/errors#spels0061) Factory が `static` / `readonly`
+- [`SPELS0063`](/errors#spels0063) Factory の型が未対応
+- [`SPELS0064`](/errors#spels0064) Factory の型引数が `Action` / `Func`（引数0〜3個）でない
+- [`SPELS0033`](/errors#spels0033) 同じ型の引数が複数ある
+- [`SPELS0032`](/errors#spels0032) SPELs-DIecast 管理用の型を引数にした
+- [`SPELS0065`](/errors#spels0065) 基底クラスの Factory フィールドを同名で隠蔽
+- [`SPELS0041`](/errors#spels0041) Mold パスの形式（拡張子・先頭の `/` など）
+- [`SPELS0066`](/errors#spels0066) パスに対応する Prefab が無い
+- [`SPELS0004`](/errors#spels0004) スコープ型が未設定
+- [`SPELS0005`](/errors#spels0005) スコープ型が見つからない（改名・削除）
+- [`SPELS0006`](/errors#spels0006) スコープ型が生成できない型
+- [`SPELS0067`](/errors#spels0067) `[MoldArgument]` と Factory 引数が一致しない
+- [`SPELS0007`](/errors#spels0007) 同じ型の Factory が複数あり、`Inject` で指定していない
 
 ### B. `Mold` Prefab 構造・View に関するエラー
 
-| 主なエラーメッセージ（要旨） | 原因 | 対処法 |
-|---|---|---|
-| `Mold の中に別の Mold（...）が Prefab の入れ子として入っています` | `Mold` Prefab（または配置 `Mold`）の内部に `PrefabRoot` 配下の別 Prefab が入れ子になっている（`0.6.0`）。 | 見た目共有用のサブ Prefab なら `.meta` ごと `PrefabRoot` 外へ移動し、独立スコープならシーン上で配置するか `Factory` で生成してください。 |
-| `Mold内にLifetimeObjectを直接配置しないでください` | `Mold` Prefab の GameObject に `LifetimeObject` 派生コンポーネントを手動アタッチしている。 | コンポーネントを削除し、`MoldMetadata` の **スコープ型** プルダウンから選択してください。 |
-| `IViewBindable と IViewUpdatable を同時に実装できません` | 同一 `MonoBehaviour` が両方の View インターフェースを実装している。 | `IViewBindable`（プレビュー対応）か `IViewUpdatable` のどちらか一方のみを実装してください。 |
-| `<Type>.<Input> の型 ... は Unity の Inspector でシリアライズできません` | `IViewBindable` の `ViewBinding.Of` の `source` 戻り値型が Unity 非シリアライズ型になっている。 | `[Serializable]` 構造体・プリミティブ・`string`・`UnityEngine.Object` 等のシリアライズ可能な型を返すか、`IViewUpdatable` を使用してください。 |
-| `大小文字だけ異なるMoldパスがあります` | `PrefabRoot` 内に大文字・小文字だけが異なる同名パスが存在する。 | OS 間の差異を防ぐため、一意なファイル・フォルダ名に整理してください。 |
-| `Missing ScriptがあるためMoldを生成できません` | Prefab またはシーン内に参照切れの `MonoBehaviour`（Missing Script）が残っている。 | Missing Script を削除または修復してください。 |
+- [`SPELS0071`](/errors#spels0071) Mold の中に別の Mold が Prefab の入れ子で入っている
+- [`SPELS0072`](/errors#spels0072) Mold 内に `LifetimeObject` を直接置いた
+- [`SPELS0027`](/errors#spels0027) `IViewBindable` と `IViewUpdatable` を同時に実装
+- [`SPELS0090`](/errors#spels0090) `ViewBinding` の入力型が Inspector でシリアライズできない
+- [`SPELS0068`](/errors#spels0068) 大文字小文字だけ違う Mold パス
+- [`SPELS0070`](/errors#spels0070) Missing Script がある
 
 ### C. シーン直接配置 `Mold` に関するエラー {#error-placed}
 
-| 主なエラーメッセージ（要旨） | 原因 | 対処法 |
-|---|---|---|
-| `引数 <Type> は Unity でシリアライズできないので、この Mold はシーンに置けません` | 非シリアライズ型の `[MoldArgument]` を持つ Factory 専用 `Mold` をシーンに配置した（配置時検査 / 再生・ビルド検査）。 | シーンから削除して `Factory` / `PooledFactory` で生成するか、引数を `[Serializable]` 型に変更してください。 |
-| `配置した Mold のスコープ型が未設定です` | 配置元 Prefab の `MoldMetadata` でスコープ型が未選択。 | 元の Prefab アセット側でスコープ型を選択してください。 |
-| `配置した Mold の引数 <Type> が未入力です` | シーン上の配置 `Mold` の `MoldMetadata` 引数スロットに未入力項目がある。 | シーン上の配置 `Mold` を選択して全スロットに値を入力（`0` や `false` の場合は左チェックをオン）し、シーンを保存してください。 |
-| `配置した Mold の部品は元の Prefab に追加してください` | シーン上の配置 `Mold` インスタンスに対してシーンオーバーライドで `MonoBehaviour` を追加した。 | 追加したコンポーネントを元の `Mold` Prefab アセット側へ適用（Apply）または移動してください。 |
+- [`SPELS0058`](/errors#spels0058) 非シリアライズ引数の Mold をシーンに置いた
+- [`SPELS0010`](/errors#spels0010) 置いた Mold の元 Prefab に `MoldMetadata` が無い
+- [`SPELS0012`](/errors#spels0012) 置いた Mold の引数が未入力
+- [`SPELS0011`](/errors#spels0011) 置いた Mold の引数スロットが宣言と合わない
+- [`SPELS0075`](/errors#spels0075) 置いた Mold に、シーン側で部品を追加した
 
 ### D. Play Mode・Player ビルド・全体設定に関するエラー {#error-build}
 
-| 主なエラーメッセージ（要旨） | 原因 | 対処法 |
-|---|---|---|
-| `SPELs-DIecastの起動にはReload Sceneが必要です` | **Enter Play Mode Settings** で `Reload Scene` が無効（`Disable Scene Reload`）になっている。 | **Edit > Project Settings > Editor** で `Reload Scene` を有効にしてください。 |
-| `VContainerSettingsのRootLifetimeScopeにSPELs-DIecastのRootLifetimeScopeが設定されています` | `VContainerSettings` アセットに SPELs の `RootLifetimeScope` が手動設定されている。 | `VContainerSettings` の `Root Lifetime Scope` 欄から SPELs の `RootLifetimeScope` を外してください。 |
-| `SPELs-DIecastを使うシーンを先に保存してください` | 未保存の新規シーン（Untitled）に配置 `Mold` や `ILifetimeSpawner` を置いたままベイク・再生した。 | シーンを `.unity` ファイルとして保存してから再生してください。 |
-| `シーンとカタログが一致しません` / `Mold の事前生成情報を Editor で再生成してください` | シーン変更後やバージョン更新後にカタログ・メタデータが古いままビルドされた。 | 対象シーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンとアセットを保存してください。 |
-| `EventHubの保持設定を生成できません: ...` | `[EventHub]` クラスに引数2個未満、非 `EventPort`/非 Hub 型の混入、循環依存、寿命衝突などの契約違反がある。 | エラー末尾の詳細に従い、該当 `[EventHub]` 型のコンストラクタ引数と `Lifetime` 設定を修正してください。 |
+- [`SPELS0081`](/errors#spels0081) Reload Scene が無効
+- [`SPELS0069`](/errors#spels0069) `VContainerSettings` に SPELs の Root が設定されている
+- [`SPELS0074`](/errors#spels0074) シーンが未保存
+- [`SPELS0080`](/errors#spels0080) シーンとカタログが一致しない
+- [`SPELS0001`](/errors#spels0001) Mold の事前生成情報が無い・古い
+- [`SPELS0079`](/errors#spels0079) `MoldBaker.PrepareBuild` を呼んでいない（自前のビルド）
+- [`SPELS0076`](/errors#spels0076) ビルド中のシーン階層が保存と違う
+- [`SPELS0082`](/errors#spels0082) `[EventHub]` の保持設定を生成できない（`SPELS0048`〜`SPELS0055` を参照）
 
 ================================================================================
 [G-10] Public API & Migration（公開API一覧・変更履歴・移行ガイド）
