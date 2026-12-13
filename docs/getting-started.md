@@ -18,7 +18,7 @@ description: Unity 6 (6000.3+) への OpenUPM 導入（1.1+）、Git URL 代替�
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.1.1"
+    "com.stonekiln.spels-diecast": "1.1.2"
   },
   "scopedRegistries": [
     {
@@ -46,10 +46,10 @@ description: Unity 6 (6000.3+) への OpenUPM 導入（1.1+）、Git URL 代替�
 `scopedRegistries`（`org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`）は同様に必要です。`dependencies` に以下を指定するか、Package Manager の **+** > **Install package from git URL** へ貼り付けてください（先頭スラッシュ付きの `?path=/Packages/...` を推奨）。
 
 ```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.1"
+"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.2"
 ```
 
-- タグ固定（`#1.1.1`）を推奨します。`#main` を指定した場合も Unity が `Packages/packages-lock.json` にコミットハッシュを固定するため、自動追従はしません。
+- タグ固定（`#1.1.2`）を推奨します。`#main` を指定した場合も Unity が `Packages/packages-lock.json` にコミットハッシュを固定するため、自動追従はしません。
 
 </details>
 

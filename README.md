@@ -1,6 +1,6 @@
 # SPELs-DIecast Reference Site
 
-[`com.stonekiln.spels-diecast`](https://github.com/stonekiln/SPELs-DIecast)（`0.6.1+` / Unity 6 `6000.3+`）の公式技術リファレンスサイト（GitHub Pages: `https://stonekiln.github.io/SPELs-DIecast_Reference/`）の原稿・ビルド定義リポジトリです。
+[`com.stonekiln.spels-diecast`](https://github.com/stonekiln/SPELs-DIecast)（`1.1+` / Unity 6 `6000.3+`）の公式技術リファレンスサイト（GitHub Pages: `https://stonekiln.github.io/SPELs-DIecast_Reference/`）の原稿・ビルド定義リポジトリです。
 
 ## 特徴
 
