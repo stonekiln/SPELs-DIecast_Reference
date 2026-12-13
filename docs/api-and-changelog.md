@@ -118,6 +118,7 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
+| **`1.1.3`** | **`1.1.2` は、Input System（`com.unity.inputsystem`）が入っているプロジェクトでコンパイルできない**（`CS0122: 'SpelsMessage' is inaccessible`）ため、`1.1.3` に更新してください。`InternalsVisibleTo` の漏れの修正のみで、公開 API・挙動変更なし。Input System を使わないプロジェクトには影響なし。 | `5`（再生成不要） |
 | **`1.1.2`** | 例外・Console のメッセージと Editor の案内を**英語化**し、`SPELS0007` 形式の ID と解説ページ（[Error Reference](/errors)）の URL を付与。メッセージを `Contains` で調べるテスト・ログ監視は、ID で調べる形に直す。公開 API・挙動変更なし。 | `5`（再生成不要） |
 | **`1.1.1`** | セキュリティ・堅牢性修正（Input 生成物のエスケープ・手書きファイル保護、`IReadOnlyList` 読み取り専用ラッパー化等）。挙動・API 変更なし。 | `5`（再生成不要） |
 | **`1.1.0`** | **挙動変更**: 新規生成 Mold を非 active で生成し、初回 `Awake` / `OnEnable` が第7フェーズ（注入・UpdateView・購読後の表示時）に 1 回だけ走るよう変更。`Awake` が注入前に走る前提のコードは見直しが必要。 | `5`（再生成不要） |
