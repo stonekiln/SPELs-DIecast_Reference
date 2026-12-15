@@ -87,11 +87,11 @@ function renderDiagram() {
           htmlLabels: true,
           curve: 'basis',
           useMaxWidth: true,
-          padding: 20,
+          padding: 16,
           wrappingWidth: 320,
-          nodeSpacing: 44,
-          rankSpacing: 52,
-          diagramPadding: 16,
+          nodeSpacing: 40,
+          rankSpacing: 48,
+          diagramPadding: 10,
         },
         sequence: {
           useMaxWidth: true,
@@ -127,8 +127,9 @@ function renderDiagram() {
   });
 }
 
-// 14px 基準フォントが縮小で 11px 未満に潰れないよう、viewBox 幅の 85% を min-width として
-// 確保する（本文幅に収まる図はそのまま、幅広図のみ .diecast-mermaid-box で横スクロール）。
+// 14px 基準フォントが縮小で 11px 未満に潰れないよう最小幅を確保する。
+// sequenceDiagram は 4 列図の視認性維持のため 0.85 倍（横スクロール許容）、
+// flowchart は 0.79 倍（14px×0.79=11.06px ≥ 11px）とし、1280px 本文幅への収まりを優先する。
 // また sequenceDiagram は日本語 Note の実フォント行高が計測値より膨らんで下端が見切れる
 // 場合があるため、viewBox 下端に安全余白を追加する。
 function adjustSvgGeometry(svg: string, source: string): string {
@@ -155,7 +156,8 @@ function adjustSvgGeometry(svg: string, source: string): string {
     );
   }
 
-  const minWidthPx = Math.round(vbWidth * 0.85);
+  const minScale = isSequence ? 0.85 : 0.79;
+  const minWidthPx = Math.round(vbWidth * minScale);
   return updated.replace(/<svg\b([^>]*)>/, (full, attrs) => {
     if (/\bstyle="/.test(attrs)) {
       return `<svg${attrs.replace(/\bstyle="([^"]*)"/, `style="$1; min-width: ${minWidthPx}px;"`)}>`;

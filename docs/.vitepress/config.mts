@@ -24,6 +24,14 @@ export default defineConfig({
   },
 
   head: [
+    [
+      'link',
+      {
+        rel: 'icon',
+        type: 'image/svg+xml',
+        href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4ed8'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='system-ui,sans-serif' font-size='18' font-weight='700' fill='%23ffffff'%3ES%3C/text%3E%3C/svg%3E",
+      },
+    ],
     ['meta', { name: 'theme-color', content: '#1d4ed8' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'SPELs-DIecast Reference (1.1+)' }],
@@ -146,18 +154,23 @@ export default defineConfig({
           { text: '導入', link: '/getting-started' },
           { text: '概念', link: '/concepts' },
           {
-            text: '4機能群',
+            text: '機能ガイド',
             items: [
               { text: 'Scopes & Ownership', link: '/scopes' },
               { text: 'Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
               { text: 'Events & EventHub', link: '/events' },
               { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
+              { text: 'Input System Integration', link: '/input-system' },
             ],
           },
-          { text: 'Input System', link: '/input-system' },
-          { text: '診断・ガード', link: '/diagnostics' },
-          { text: 'エラー解説', link: '/errors' },
-          { text: 'API・移行', link: '/api-and-changelog' },
+          {
+            text: 'リファレンス',
+            items: [
+              { text: '診断・ガード（Diagnostics）', link: '/diagnostics' },
+              { text: 'エラー解説（Error Reference）', link: '/errors' },
+              { text: 'API・移行（Public API）', link: '/api-and-changelog' },
+            ],
+          },
         ],
         sidebar: [
           {
