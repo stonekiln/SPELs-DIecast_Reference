@@ -86,6 +86,7 @@ async function main() {
     'lifetimes-and-pooling.html',
     'input-system.html',
     'diagnostics.html',
+    'errors.html',
     'api-and-changelog.html',
     'en/index.html',
     'llms-full.txt',
@@ -226,20 +227,50 @@ async function main() {
     }
   }
 
-  // 4b. Verify llms-full.txt is absent from top nav and present in footer, and ai-context/ is excluded from VitePress HTML
-  for (const landingRel of ['index.html', 'en/index.html']) {
+  // 4b. Verify llms-full.txt is absent from top nav and present in footer, custom click-only search button is rendered without shortcut keycaps, and ai-context/ is excluded from VitePress HTML
+  for (const landingRel of ['index.html', 'concepts.html', 'en/index.html']) {
     const landingPath = path.join(distDir, landingRel);
     if (!fs.existsSync(landingPath)) {
       continue;
     }
     const landingHtml = fs.readFileSync(landingPath, 'utf8');
-    const navMatch = landingHtml.match(/<nav[^>]*class="[^"]*VPNavBarMenu[^"]*"[^>]*>[\s\S]*?<\/nav>/);
-    if (navMatch && navMatch[0].includes('llms-full.txt')) {
-      errors.push(`Top nav must not contain llms-full.txt link (${landingRel})`);
+    if (landingRel === 'index.html' || landingRel === 'en/index.html') {
+      const navMatch = landingHtml.match(/<nav[^>]*class="[^"]*VPNavBarMenu[^"]*"[^>]*>[\s\S]*?<\/nav>/);
+      if (navMatch && navMatch[0].includes('llms-full.txt')) {
+        errors.push(`Top nav must not contain llms-full.txt link (${landingRel})`);
+      }
+      const footerMatches = [...landingHtml.matchAll(/<footer[^>]*class="[^"]*(?:VPFooter|diecast-doc-footer)[^"]*"[^>]*>[\s\S]*?<\/footer>/g)];
+      if (!footerMatches.some((m) => m[0].includes(`${BASE_PREFIX}llms-full.txt`))) {
+        errors.push(`Footer is missing ${BASE_PREFIX}llms-full.txt link (${landingRel})`);
+      }
     }
-    const footerMatches = [...landingHtml.matchAll(/<footer[^>]*class="[^"]*(?:VPFooter|diecast-doc-footer)[^"]*"[^>]*>[\s\S]*?<\/footer>/g)];
-    if (!footerMatches.some((m) => m[0].includes(`${BASE_PREFIX}llms-full.txt`))) {
-      errors.push(`Footer is missing ${BASE_PREFIX}llms-full.txt link (${landingRel})`);
+    const searchMatch = landingHtml.match(/<div[^>]*class="[^"]*VPNavBarSearch[^"]*"[^>]*>[\s\S]*?<\/button><\/div><\/div>/);
+    if (!searchMatch) {
+      errors.push(`Custom click-only search button container missing in ${landingRel}`);
+    } else {
+      if (!searchMatch[0].includes('diecast-search-button')) {
+        errors.push(`Expected custom diecast-search-button in ${landingRel}`);
+      }
+      if (searchMatch[0].includes('DocSearch-Button-Keys') || searchMatch[0].includes('<kbd')) {
+        errors.push(`Keyboard shortcut keycaps must not appear in search button (${landingRel})`);
+      }
+    }
+  }
+
+  const themeChunkDir = path.join(distDir, 'assets', 'chunks');
+  if (fs.existsSync(themeChunkDir)) {
+    const themeFile = fs.readdirSync(themeChunkDir).find((name) => name.startsWith('theme.') && name.endsWith('.js'));
+    if (themeFile) {
+      const themeJs = fs.readFileSync(path.join(themeChunkDir, themeFile), 'utf8');
+      if (!themeJs.includes('CustomNavBarSearch')) {
+        errors.push(`Expected CustomNavBarSearch to replace VPNavBarSearch in ${themeFile}`);
+      }
+      if (themeJs.includes('DocSearch-Button-Keys')) {
+        errors.push(`Default VPNavBarSearchButton shortcut UI leaked into ${themeFile}`);
+      }
+      if (/onKeyStroke\(["']k["']/.test(themeJs) || /\.metaKey\|\|[a-zA-Z0-9_$]+\.ctrlKey/.test(themeJs) || /\.ctrlKey\|\|[a-zA-Z0-9_$]+\.metaKey/.test(themeJs)) {
+        errors.push(`Ctrl+K / Cmd+K search shortcut listener must be disabled in ${themeFile}`);
+      }
     }
   }
 
