@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitepress';
 
 const BASE = '/SPELs-DIecast_Reference/';
@@ -8,6 +9,19 @@ export default defineConfig({
   lastUpdated: true,
   title: 'SPELs-DIecast',
   description: 'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク 公式リファレンス',
+
+  vite: {
+    resolve: {
+      alias: [
+        {
+          find: /^.*\/VPNavBarSearch\.vue$/,
+          replacement: fileURLToPath(
+            new URL('./theme/CustomNavBarSearch.vue', import.meta.url)
+          ),
+        },
+      ],
+    },
+  },
 
   head: [
     ['meta', { name: 'theme-color', content: '#1d4ed8' }],

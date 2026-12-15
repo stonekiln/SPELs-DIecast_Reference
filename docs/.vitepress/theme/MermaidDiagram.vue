@@ -99,12 +99,12 @@ function renderDiagram() {
           wrapPadding: 20,
           width: 270,
           actorMargin: 56,
-          noteMargin: 20,
-          boxMargin: 14,
+          noteMargin: 24,
+          boxMargin: 18,
           boxTextMargin: 12,
           diagramMarginX: 40,
-          diagramMarginY: 24,
-          bottomMarginAdj: 28,
+          diagramMarginY: 32,
+          bottomMarginAdj: 44,
           actorFontFamily: DIAGRAM_FONT_FAMILY,
           actorFontSize: 13,
           noteFontFamily: DIAGRAM_FONT_FAMILY,
@@ -116,7 +116,7 @@ function renderDiagram() {
       const renderId = `mermaid-svg-${Math.random().toString(36).slice(2, 9)}-${currentSeq}`;
       const { svg } = await mermaid.render(renderId, source);
       if (currentSeq === renderSequence) {
-        svgHtml.value = enforceReadableMinWidth(svg);
+        svgHtml.value = adjustSvgGeometry(svg, source);
         errorText.value = '';
       }
     } catch (err) {
@@ -129,17 +129,34 @@ function renderDiagram() {
 
 // 14px 基準フォントが縮小で 11px 未満に潰れないよう、viewBox 幅の 85% を min-width として
 // 確保する（本文幅に収まる図はそのまま、幅広図のみ .diecast-mermaid-box で横スクロール）。
-function enforceReadableMinWidth(svg: string): string {
-  const vbMatch = svg.match(/\bviewBox="[^"]*?\s+([\d.]+)\s+([\d.]+)"/);
+// また sequenceDiagram は日本語 Note の実フォント行高が計測値より膨らんで下端が見切れる
+// 場合があるため、viewBox 下端に安全余白を追加する。
+function adjustSvgGeometry(svg: string, source: string): string {
+  const vbMatch = svg.match(/\bviewBox="([^"]*)"/);
   if (!vbMatch) {
     return svg;
   }
-  const vbWidth = Number.parseFloat(vbMatch[1]);
-  if (!Number.isFinite(vbWidth) || vbWidth <= 0) {
+  const parts = vbMatch[1].trim().split(/[\s,]+/).map((v) => Number.parseFloat(v));
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) {
     return svg;
   }
+  const [vbX, vbY, vbWidth, vbHeight] = parts;
+  if (vbWidth <= 0 || vbHeight <= 0) {
+    return svg;
+  }
+
+  let updated = svg;
+  const isSequence = /^\s*sequenceDiagram\b/.test(source);
+  if (isSequence) {
+    const paddedHeight = Math.ceil(vbHeight + 32);
+    updated = updated.replace(
+      /\bviewBox="[^"]*"/,
+      `viewBox="${vbX} ${vbY} ${vbWidth} ${paddedHeight}"`
+    );
+  }
+
   const minWidthPx = Math.round(vbWidth * 0.85);
-  return svg.replace(/<svg\b([^>]*)>/, (full, attrs) => {
+  return updated.replace(/<svg\b([^>]*)>/, (full, attrs) => {
     if (/\bstyle="/.test(attrs)) {
       return `<svg${attrs.replace(/\bstyle="([^"]*)"/, `style="$1; min-width: ${minWidthPx}px;"`)}>`;
     }

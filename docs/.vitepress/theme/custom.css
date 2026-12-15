@@ -17,15 +17,21 @@
   --vp-c-brand-soft: rgba(96, 165, 250, 0.14);
 }
 
-/* ナビバー検索ボタンが他要素と重なってクリック不能にならないよう前面を確保 */
-.VPNavBarSearch {
-  position: relative;
-  z-index: 3;
+/* ナビバー検索ボタンが .title (z-index: 2) の背後へ潜り込まないよう、
+ * .content 側のスタッキング文脈を前面に確保する（.content 自体は pointer-events: none のため
+ * タイトル領域のクリックは透過される）。また中幅デスクトップでの余白過密を緩和する。 */
+@media (min-width: 960px) {
+  .VPNavBar.has-sidebar .content {
+    z-index: 3;
+  }
 }
 
-.VPNavBarSearch .DocSearch-Button {
-  cursor: pointer;
-  pointer-events: auto;
+@media (min-width: 960px) and (max-width: 1360px) {
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
 }
 
 .vp-doc p,
@@ -95,7 +101,7 @@
  * ------------------------------------------------------------- */
 .diecast-mermaid-box {
   margin: 1.25rem 0;
-  padding: 1.25rem 1rem 1.5rem;
+  padding: 1.25rem 1rem 2rem;
   border-radius: 8px;
   background-color: var(--vp-c-bg-soft);
   border: 1px solid var(--vp-c-divider);
@@ -107,6 +113,7 @@
 .diecast-mermaid-svg {
   width: 100%;
   min-width: 0;
+  padding-bottom: 0.5rem;
 }
 
 .diecast-mermaid-svg > svg {

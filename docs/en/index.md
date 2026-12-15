@@ -31,6 +31,7 @@ The complete technical reference for **SPELs-DIecast `1.1+`** is currently maint
 - **[Lifetimes & Pooling](/lifetimes-and-pooling)** — 7-phase lifecycle, `Awake` timing (`1.1.0+`), pooling and parent-child return rules
 - **[Input System Integration](/input-system)** — Optional `DIECAST_INPUT_SYSTEM` map leases, priority, UI gate (experimental)
 - **[Diagnostics & Guards](/diagnostics)** — Symptom-first troubleshooting, nested Mold prohibition, placement/play/build guards
+- **[Error Reference](/errors)** — Japanese explanations for `1.1.2+` English exception/log IDs (`SPELS0001`–)
 - **[Public API & Migration](/api-and-changelog)** — Public API reference, Profiler markers (`1.0.1+`), and migration tables
 
 ## Links

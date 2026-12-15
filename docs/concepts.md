@@ -87,7 +87,7 @@ sequenceDiagram
     Spawner->>LO: プールから既存 LifetimeObject を取得
     LO->>UL: UsageLifetime (2回目) を新規作成 (別インスタンス)
     LO->>Comp: Injection(引数2) → UpdateView<br/>→ Subscribe(2回目) → 表示ON (Awake再実行なし)
-    Note over LO,UL: LifetimeObject は同一のまま、<br/>UsageLifetime だけが 1回目 → 2回目 へ切り替わる
+    Note over Spawner,Comp: LifetimeObject は同一のまま、<br/>UsageLifetime だけが 1回目 → 2回目 へ切り替わる
 ```
 
 ::: danger 再利用バグを防ぐ鉄則
