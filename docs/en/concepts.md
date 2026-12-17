@@ -177,6 +177,7 @@ Here, to keep the mechanism easy to follow, the parameters are a `[Serializable]
 - You can make one asset per kind of ball, such as "Basketball" and "Soccer ball", so you can tune the numbers in the Inspector without touching code.
 - The same values can be referenced from several places, and it can be used as-is for the arguments (Inspector input) of a placed Mold.
 - What is passed is a reference to a shared asset, so do not modify it at run time; treat it as read-only.
+- **Keep values that change at run time (remaining durability, current speed, and so on) out of the asset, and hold them in separate run-time data (a per-instance field or a state class).** Modifying the asset affects every instance that uses it (and in the Editor, the modified values can even remain after Play ends). Put only initial and configuration values in the asset, and copy them into per-instance run-time data in `Injection` or `UpdateView`.
 
 ```csharp
 using UnityEngine;
