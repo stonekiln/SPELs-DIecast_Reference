@@ -5,7 +5,7 @@ description: English portal for SPELs-DIecast (com.stonekiln.spels-diecast 1.1+)
 
 # SPELs-DIecast Reference (English)
 
-**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.1+`, MIT License) is a Unity 6 (`6000.3+`) framework built on **VContainer (`1.18.0`)** and **R3 (`1.3.1`)**. It integrates four pillars—**S**copes, **P**refabs, **E**vents, and **L**ifetimes—with Editor pre-baking, static play/build validation, and no per-instance runtime hierarchy rescanning.
+**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.1+`, MIT License) is a Unity 6 (`6000.3+`) framework built on **VContainer (`1.18.0`)** and **R3 (`1.3.1`)**. It integrates four pillars—**S**copes, **P**refabs, **E**vents, and **L**ifetimes—with automatic Mold collection in the Editor and static play/build validation.
 
 ::: info English Translation In Progress
 The complete technical reference for **SPELs-DIecast `1.1+`** is currently maintained in **Japanese** (`/`). Full English translations are planned for a future phase. Use the language switcher in the top bar or the links below to browse the Japanese guides.
@@ -23,6 +23,7 @@ The complete technical reference for **SPELs-DIecast `1.1+`** is currently maint
 ## Japanese Reference (`1.1+`)
 
 - **[Overview](/)** — Quick code example, problem-solution guide, and architecture overview
+- **[Introduction（はじめに）](/introduction)** — Background on DI and R3 events, and the design idea: event groups (`EventHub`) as the only way components act on each other
 - **[Getting Started](/getting-started)** — OpenUPM (`1.1+`) / Git URL installation, setup checks, and minimal sample
 - **[Core Concepts](/concepts)** — Entity scopes, `Mold` vs regular Prefab, `LifetimeObject` vs `UsageLifetime`
 - **[Scopes & Ownership](/scopes)** — `Install` / `Register`, `LifetimeOwnership.Track`

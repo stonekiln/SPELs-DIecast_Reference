@@ -30,7 +30,7 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/
 
 # SPELs-DIecast リファレンス
 
-**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.1+`、MIT License）は、**Unity 6（`6000.3+`）** 上で **VContainer（`1.18.0`）** と **R3（`1.3.1`）** を使い、**Prefab 単位の DI スコープ・引数付き生成・型付きイベント通信・プーリング** をまとめて扱うためのフレームワークです。
+**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.1+`、MIT License）は、**多様なオブジェクトの管理と、それらの相互作用を、依存性注入（DI）とイベント駆動のリアクティブなプログラミングで整理する** Unity 用フレームワークです（**Unity 6（`6000.3+`）**）。Prefab 単位の DI スコープ、引数付きの生成、型付きイベント通信、プーリングをまとめて扱います。内部では DI に **VContainer**（`1.18.0`）、イベントに **R3**（`1.3.1`）を使い、導入すると自動で入ります。
 
 > 名称の **SPEL** は 4 つの機能群（**S**copes / **P**refabs / **E**vents / **L**ifetimes）に由来します。コード上では **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`** の 4 名前空間だけを使います。
 
@@ -77,7 +77,7 @@ Mold 側には、引数の型を宣言するスコープ型（`[MoldArgument(typ
 |---|---|
 | 同じ Prefab を複数出すと、個体同士でイベントや状態が混線する | **Scopes（`DIecast.Scopes`）**: 1 個体ごとに独立した DI スコープ（`LifetimeObject`）を持ち、親スコープの共通サービスも継承できる。別 `Canvas` へ移した UI も `LifetimeOwnership.Track` で破棄責任を追跡する。 |
 | `Instantiate` 後の初期化メソッド呼び忘れ・引数型ミスが実行時まで分からない | **Prefabs（`DIecast.Prefabs`）**: `[Mold]` と `[MoldArgument]` で 0〜3 個の引数を宣言。デリゲート型はコンパイル時に、Prefab と引数の対応は Rebuild・Play 前・ビルド前に検査する。 |
-| 個体生成のたびに `GetComponentsInChildren` で部品探索する負荷を抑えたい | **Editor 事前生成（`MoldBaker`）**: Prefab 内の部品一覧と Factory 対応付けを Editor 時に事前保存し、実行時は個体ごとの階層再走査を行わず保存済み配列から部品を引く（※型名解決や `[EventHub]` 初回解析・DI 構築は実行時に行われる）。 |
+| 使う Prefab を探して登録する手作業が増える | **Mold の自動収集（Editor）**: シーンに置いた Mold と `[Mold("...")]` で指定した Mold を、Editor が自動で集めて事前にシリアライズする。利用者は所定のフォルダに置くだけで、ビルドにも必要な Mold だけが入る。 |
 | `Awake` / `OnEnable` / `Start` の順序依存や、プール返却時の購読解除漏れで状態が壊れる | **Events / Lifetimes（`DIecast.Events` / `DIecast.Lifetimes`）**: 7 段階の同期フェーズで初期化を揃え、再利用時は `GameObject` と固定 DI コンテナを保持したまま「1 回の貸出期間（`UsageLifetime`）」と引数だけを差し替える。 |
 
 ---
@@ -85,7 +85,49 @@ Mold 側には、引数の型を宣言するスコープ型（`[MoldArgument(typ
 ## 向くケース・向かないケース
 
 - **向くケース**: 多様なオブジェクトの管理と、それらの相互作用を、イベントを使ったリアクティブなプログラミングで処理したい場合。同時に複数存在し、それぞれが内部に複数の部品・イベント・状態・寿命を持つオブジェクト（画面・ダイアログ・HUD・アクター・アイテム等）が当てはまります。
-- **向かないケース**: 単純なパーティクルや弾丸 1 部品だけの軽量オブジェクト（標準の `UnityEngine.Pool.ObjectPool` で十分）、または VContainer / R3 を使わない構成。
+- **向かないケース**: 次のような場合は、導入の手間に見合う効果が出にくくなります。
+  - 弾やパーティクルのような、数が非常に多く、1 個ずつが単純な軽量オブジェクト（Unity 標準の `UnityEngine.Pool.ObjectPool` で十分です）。
+  - オブジェクト同士の相互作用がほとんど無い、小規模なプロジェクト（イベントで疎結合にする利点が出ません）。
+  - Unity 6（`6000.3+`）を使えない、または Editor での事前生成の手順を取り入れられないプロジェクト。
+
+導入するかどうかは、次の節の「利点」と「不利な点」を見て判断してください。既存のプロジェクトに入れる場合は、新しく作る画面や機能 1 つから試すこともできます。
+
+---
+
+## 依存性注入 × イベント駆動：SPELs-DIecast が目指すもの
+
+SPELs-DIecast は、VContainer と R3 を使うこと自体が目的ではありません。**依存性注入とイベント駆動は、それぞれ単独だと弱点があり、組み合わせると互いの弱点を補う**ので、その相乗効果を Unity で使いやすくするための枠組みです。
+
+- **依存性注入だけ**だと、部品どうしが相手の参照を持って直接呼び合い、相互作用が増えるほど参照の網が複雑になります。
+- **イベント駆動だけ**だと、全体で 1 つのイベントの通り道を使うため、同じ Prefab を複数出したときに個体どうしで反応が混ざります。
+- **組み合わせる**と、イベントの通り道が個体ごとの DI スコープに登録されます。部品は相手を知らず、イベントの型だけを知ります。
+
+SPELs-DIecast で DI に登録する主役は、さまざまな `record` をメッセージとして送るイベント群（機能の窓口となるイベントのまとまり）です。考え方、図、HP と HP バーの例は **[はじめに（事前知識と設計思想）](/introduction)** で説明しています。先にそちらを読むことをおすすめします。
+
+### 利点 {#merits}
+
+1. **イベントが個体ごとに閉じる。** 同じ Prefab を何個出しても、個体同士で反応が混ざりません。
+2. **部品同士が疎結合になる。** 部品はイベントの型だけを知っていればよく、購読する部品の追加・差し替えが、送る側のコードを変えずにできます。
+3. **購読の寿命が自動で管理される。** `AddTo(context.Lifetime)` を付けるだけで、個体の終了時に解除されます。解除漏れや、プール再利用時の二重購読が起きにくくなります。
+4. **Prefab を 1 つ作り、パラメータで多様なオブジェクトを作れる。** 見た目や数値だけが違うオブジェクトを、Prefab の複製なしに増やせます（[Core Concepts](/concepts) のボールの例）。
+5. **初期化の順序がそろう。** 注入、表示の更新、購読の登録、表示を、全部品でフェーズごとに進めるので、`Awake` や `Start` の実行順に頼る必要がありません。
+6. **生成の引数が型で守られる。** 引数の型の食い違いや、Prefab との対応の漏れを、Editor での検査と Play・ビルドの前のガードが止めます。
+7. **親の共通サービスやイベントを子が使える。** 個体は階層になっていて、親のスコープに登録したものを、子が注入されて使えます。
+8. **失敗の理由を探しやすい。** 例外と Console の警告には ID（`SPELS0007` など）が付き、[Error Reference](/errors) に原因と直し方があります。
+
+### 不利な点 {#demerits}
+
+1. **覚えることが増える。** DI（VContainer）とイベント（R3）の基本に加えて、スコープ型・Mold・Factory・段階的なライフサイクルを学ぶ必要があります。
+2. **決まった書き方が必要になる。** 部品が少ない小さなオブジェクトでは、スコープ型や Installer を書く手間のほうが大きくなります。
+3. **処理の流れを追いにくくなる。** イベント駆動では、送る側から受ける側へ、関数の呼び出しをたどって移動できません。「このイベントを誰が購読しているか」を探す必要があります。
+4. **1 個体を作るコストがかかる。** 個体ごとに DI コンテナを作るので、数の多い単純なオブジェクトには向きません。プールで 2 回目以降の生成は軽くなりますが、貸出のたびに使用開始の処理は走ります。
+5. **Editor での事前生成の手順に従う必要がある。** Mold を決まったフォルダに置き、生成されるカタログをコミットするなどの手順があります。
+6. **制約がある。** Mold の中に別の Mold を入れ子にできません。生成引数は 0〜3 個で、同じ型を 2 つ使えません。シーンに直接置ける Mold は、引数がシリアライズ可能なものだけです。
+7. **依存パッケージの版に縛られる。** VContainer と R3 は、対応する版が決まっています。
+
+::: info 計測による評価は今後追記します
+処理時間や開発のしやすさを、具体的な数値で比べる評価は、現在実験中です。結果がまとまり次第、この節に追記します（[今後の予定](#roadmap)）。
+:::
 
 ---
 
@@ -93,11 +135,11 @@ Mold 側には、引数の型を宣言するスコープ型（`[MoldArgument(typ
 
 ```mermaid
 flowchart TB
-    Editor["Editor 事前生成・静的検査\n(MoldBaker / PlacedMoldChecker / Play・Buildガード)"]
+    Editor["Editor の自動処理\n(Mold の自動収集・事前シリアライズ・Play/Build 前の検査)"]
     Scopes["Scopes (DIecast.Scopes)\n個体ごとのDIスコープ・所有権追跡"]
     Prefabs["Prefabs (DIecast.Prefabs)\nMold・Factory / PooledFactory・シーン配置"]
     Events["Events (DIecast.Events)\nEventPort・EventExchanger・EventHub・Input連携"]
-    Lifetimes["Lifetimes (DIecast.Lifetimes)\n7段階同期開始・UsageLifetime・再利用プール"]
+    Lifetimes["Lifetimes (DIecast.Lifetimes)\n7段階同期開始・購読の寿命・再利用プール"]
 
     Editor ==> Prefabs
     Prefabs --> Scopes
@@ -109,20 +151,30 @@ flowchart TB
 
 ## 読む順番（導入から運用まで）
 
-1. **[導入する — Getting Started](/getting-started)**: OpenUPM で導入し、最小サンプルを動かして Console に出力する。
-2. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の使い分け（ボールの例）と、購読の寿命を押さえる。
-3. **使いたい機能へ進む**:
+1. **[考え方を知る — はじめに](/introduction)**: DI と R3 のイベントの基本、通常の DI との違い、設計思想（イベント群）を押さえる。
+2. **[導入する — Getting Started](/getting-started)**: OpenUPM で導入し、最小サンプルを動かして Console に出力する。
+3. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の使い分け（ボールの例）と、購読の寿命を押さえる。
+4. **使いたい機能へ進む**:
    - **[Scopes & Ownership](/scopes)** — `Install` / `Register` の書き方、別 `Canvas` UI の追跡
    - **[Prefabs, Molds & Preview](/prefabs-and-molds)** — `Factory` / `PooledFactory` / シーン配置の選び方、`ViewBinding` プレビュー
    - **[Events & EventHub](/events)** — 単方向 `EventPort`・要求応答 `EventExchanger`・`[EventHub]`
    - **[Lifetimes & Pooling](/lifetimes-and-pooling)** — 7 段階同期開始・`1.1.0+` の `Awake` 位置・返却と親子プール契約
    - **[Input System Integration](/input-system)** — Action Map の共有／排他／優先順位と UI ゲート（任意連携・実験的）
-4. **[エラーを直す — Diagnostics & Guards](/diagnostics)** / **[Error Reference（エラー解説）](/errors)**: Play 停止・ビルド中断・配置時エラーの症状別対処と、`1.1.2+` 例外 ID（`SPELS0001`〜）の逆引き。
-5. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`1.0.0` 以降の版ごとの変更要点。`0.x` から更新する場合は [Legacy](/legacy) を見ます。
+5. **[エラーを直す — Diagnostics & Guards](/diagnostics)** / **[Error Reference（エラー解説）](/errors)**: Play 停止・ビルド中断・配置時エラーの症状別対処と、`1.1.2+` 例外 ID（`SPELS0001`〜）の逆引き。
+6. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`1.0.0` 以降の版ごとの変更要点。`0.x` から更新する場合は [Legacy](/legacy) を見ます。
 
 ::: tip 独自の `.asmdef` を使う場合
 `Assembly-CSharp` からは追加設定なしで利用できます。独自の `.asmdef` から参照する場合は、Assembly Definition References に `DIecast.Runtime`（Input System 連携を使う場合は `DIecast.Runtime.InputSystem` / `DIecast.Runtime.InputSystem.UI`）を追加してください。
 :::
+
+---
+
+## 今後の予定 {#roadmap}
+
+- **このサイトの位置づけ**: このリファレンスは、**SPELs-DIecast を初めて使う人間が読む**ことを前提にしています。導入、概念、使い方、困ったときの対処に絞って書きます。
+- **AI 向けの資料**: AI に SPELs-DIecast の開発をすぐ始めさせたい人のために、コンテキストを多く読み込める AI が一度に読めば開発に取りかかれる、専用のサイトまたは Markdown を別に作る予定です。それまでは、暫定として [`llms-full.txt`](/llms-full.txt) を使えます。
+- **評価の追記**: 処理時間や開発のしやすさを比べる実験の結果を、「利点・不利な点」の節に追記します。
+- **英語版**: 全文の英訳を予定しています（現在は[入口のページ](/en/)のみ）。
 
 ================================================================================
 [G-02] Getting Started（導入と最小構成）
@@ -131,6 +183,8 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started
 ================================================================================
 
 # Getting Started（導入手順と最小サンプル）
+
+DI やイベントが初めての場合は、先に **[はじめに（事前知識と設計思想）](/introduction)** を読むと、このページの内容が理解しやすくなります。
 
 このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.1+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
 
@@ -238,19 +292,46 @@ https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spel
 
 ## 3. 最小サンプル（`Samples~/Basic`）を動かす
 
-まずは 5 ステップで動作確認できます。
+### 推奨するフォルダ構成：依存性の一覧を 1 か所にまとめる
 
-1. **Package Manager** で **SPELs-DIecast > Samples > Basic > Import** を実行します。
-2. `Assets/DIecastMolds` 配下に `Samples/Hello.prefab` を作成し、ルートの `MoldMetadata` のスコープ型で `HelloLifetime` を選び、子に `HelloReceiver` と `HelloTrigger` を付けます。
-3. シーンの適当なオブジェクトに `HelloSpawner` を付けます。
-4. **SPELs-DIecast > Rebuild open scenes** を実行してシーンを保存します（Play 開始時にも自動実行されます）。
-5. Play モードを開始し、Console に `Hello, SPELs-DIecast!` が出力されれば動作完了です。
+SPELs-DIecast では、**「どのスコープに、どのイベントとサービスがあるか」が一目で分かるフォルダ**を 1 つ作り、そこにスコープ型・イベント・Installer をまとめる構成を推奨します。ここでは、このフォルダを仮に `DependencyConfig` と呼びます（名前は自由です）。
 
-以下はインポートされる 4 ファイルの中身と役割の解説です。
+```text
+Assets/
+├─ DIecastMolds/                    Mold の Prefab（Mold 配置フォルダ。既定の場所）
+│   └─ Samples/
+│       └─ Hello.prefab
+└─ Scripts/
+    ├─ DependencyConfig/            依存性の一覧（スコープごとにフォルダを分ける）
+    │   └─ Hello/                   Hello スコープ
+    │       ├─ HelloLifetime.cs     スコープ型（Mold に設定する LifetimeObject 派生クラス）
+    │       └─ Event/
+    │           └─ HelloEvents.cs   イベントの record と、それを登録する Installer
+    └─ Game/                        ゲームの部品（MonoBehaviour）
+        ├─ HelloGreeter.cs          スコープ内の部品
+        └─ HelloSpawner.cs          Mold を生成する Spawner
+```
 
-### ① イベントと DI インストーラの定義（`HelloEvents.cs`）
+- **`DependencyConfig/<スコープ名>/`**: そのスコープの「依存の一覧」です。スコープ型を開けば何を登録しているかが分かり、`Event/` を見れば、そのスコープで流れるイベントが分かります。
+- **`Game/`**: イベントを送ったり、購読したりする部品です。どのイベントを使えるかは、`DependencyConfig` を見れば分かります。
+- スコープの種類が増えたら、`DependencyConfig/Enemy/`、`DependencyConfig/Hud/` のように、スコープごとにフォルダを足します。
 
-すべてのイベントは `EventObject` を継承する不変 `record` として定義し、`IContainerBuilder.RegisterEvent<TEvent>()` でスコープに登録します。
+以降の説明は、この構成に沿って進めます。
+
+### 動かす手順
+
+1. **Package Manager** で **SPELs-DIecast > Samples > Basic > Import** を実行します。4 つのスクリプトが入ります。
+2. 上の構成に合わせて、`HelloEvents.cs` と `HelloLifetime.cs` を `DependencyConfig/Hello/` 側へ移動します（Unity の Project ウィンドウでドラッグすれば `.meta` も一緒に動きます）。
+3. `Assets/DIecastMolds/Samples/Hello.prefab` を作成します。ルートの `MoldMetadata` の **Scope type** で `HelloLifetime` を選び、子の空の `GameObject` に `HelloGreeter` を付けます。
+4. シーンの適当なオブジェクトに `HelloSpawner` を付けます。
+5. **SPELs-DIecast > Rebuild open scenes** を実行して、シーンを保存します（Play を開始したときにも自動で実行されます）。
+6. Play モードを開始し、Console に `Hello, SPELs-DIecast` が出力されれば完了です。
+
+以下は、4 つのファイルの中身と役割です。
+
+### ① イベントと Installer（`DependencyConfig/Hello/Event/HelloEvents.cs`）
+
+すべてのイベントは、`EventObject` を継承する不変の `record` として定義します。`IContainerBuilder.RegisterEvent<TEvent>()` で、スコープにイベントの通り道（`EventPort<T>`）を登録します。
 
 ```csharp
 using DIecast.Events;
@@ -259,7 +340,7 @@ using VContainer.Unity;
 
 namespace DIecast.Samples.Basic
 {
-    /// <summary>あいさつを知らせるイベントメッセージ。すべてのイベントは EventObject を継承する record にする。</summary>
+    /// <summary>あいさつを知らせるイベント。すべてのイベントは EventObject を継承する record にする。</summary>
     public record GreetEvent(string Message) : EventObject;
 
     /// <summary>Hello スコープで使うイベントを DI に登録する。</summary>
@@ -273,9 +354,9 @@ namespace DIecast.Samples.Basic
 }
 ```
 
-### ② Mold のスコープ型の定義（`HelloLifetime.cs`）
+### ② スコープ型（`DependencyConfig/Hello/HelloLifetime.cs`）
 
-`LifetimeObject` を継承して個体の DI スコープを定義します。生成時に外部から受け取る引数の型は `[MoldArgument(typeof(T))]` で宣言します。
+`LifetimeObject` を継承して、個体のスコープを定義します。生成時に外から受け取る引数の型は、`[MoldArgument(typeof(T))]` で宣言します。`Install` で Installer を、`Register` でスコープ内の部品を登録します。**このファイルを開けば、スコープの中身が一覧できます。**
 
 ```csharp
 using DIecast.Prefabs;
@@ -299,9 +380,9 @@ namespace DIecast.Samples.Basic
 }
 ```
 
-### ③ スコープ内部品での注入とイベント購読（`HelloGreeter.cs`）
+### ③ スコープ内の部品：注入とイベント購読（`Game/HelloGreeter.cs`）
 
-スコープ内の `MonoBehaviour` は `ISubscriberComponent` などのライフサイクルインターフェースを実装し、`Injection` で依存と生成時引数を受け取り、`Subscribe` で購読を `context.Lifetime`（`UsageLifetime`）に紐づけます。
+スコープ内の `MonoBehaviour` は `ISubscriberComponent` を実装します。`Injection` で依存と生成時の引数を受け取り、`Subscribe` でイベントの購読を `context.Lifetime` に登録します。
 
 ```csharp
 using DIecast.Events;
@@ -327,16 +408,29 @@ namespace DIecast.Samples.Basic
 
         public void Subscribe(SubscriptionContext context)
         {
+            // 購読は AddTo(context.Lifetime) で登録する。個体が終了すると自動で解除される
             greetEvents.Subscribe(greet => Debug.Log(greet.Message)).AddTo(context.Lifetime);
-            greetEvents.OnNext(new GreetEvent("Hello, " + greeting.Name));
+
+            // 最初のイベントは、全部品の購読が終わったあとで送る
+            context.Subscribed.Subscribe(() => greetEvents.OnNext(new GreetEvent("Hello, " + greeting.Name)));
         }
     }
 }
 ```
 
-### ④ Spawner と `Factory` による生成（`HelloSpawner.cs`）
+::: warning `Subscribe` の中で `OnNext` を送らない
+`Subscribe` メソッドは、スコープ内の部品が順番に呼ばれている途中です。ここで `OnNext` を送ると、**まだ購読を登録していない部品にはイベントが届きません**（部品の呼ばれる順序に結果が左右されます）。最初のイベントは、次のいずれかで送ってください。
 
-生成元の `MonoBehaviour` に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory<TDelegate>`（プール再利用する場合は `PooledFactory<TDelegate>`）を `SpawnConfigure` でバインドします。
+- **`context.Subscribed.Subscribe(...)`（推奨）**: 全部品の購読の登録が終わった直後に呼ばれます。上のコードの形です。プールで再利用された貸出ごとに呼ばれます。
+- **`OnEnable`**: 表示が有効になるときに呼ばれます。貸出のたびに呼ばれます。
+- **`Start`**: 最初の表示のときに 1 回だけ呼ばれます。プールで再利用された 2 回目以降の貸出では呼ばれません。
+
+※ `1.1.3` までに同梱されているサンプルの `HelloGreeter.cs` は、簡略化のため `Subscribe` の中で `OnNext` を送っています。1 つの部品だけなら動作しますが、この推奨の形に直してください。
+:::
+
+### ④ Spawner と `Factory` による生成（`Game/HelloSpawner.cs`）
+
+生成する側の `MonoBehaviour` に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory<TDelegate>` を、`SpawnConfigure` で登録します（プールして再利用する場合は `PooledFactory<TDelegate>`）。
 
 ```csharp
 using System;
@@ -347,7 +441,7 @@ namespace DIecast.Samples.Basic
 {
     public class HelloSpawner : MonoBehaviour, ILifetimeSpawner
     {
-        // 論理パスは Mold 配置フォルダ（既定: Assets/DIecastMolds）からの拡張子なし相対パス
+        // 論理パスは、Mold 配置フォルダ（既定: Assets/DIecastMolds）からの、拡張子なしの相対パス
         [Mold("Samples/Hello")]
         Factory<Action<Greeting>> hello;
 
@@ -364,13 +458,9 @@ namespace DIecast.Samples.Basic
 }
 ```
 
-### Prefab とシーンのセットアップ手順
+### Prefab のルートに付く `MoldMetadata` について
 
-1. Mold 配置フォルダ（既定: `Assets/DIecastMolds`）配下に `Samples/Hello.prefab` を作成します（フルパス: `Assets/DIecastMolds/Samples/Hello.prefab`）。
-2. `Hello.prefab` の子に空の `GameObject` を作成し、`HelloGreeter` コンポーネントをアタッチして保存します。
-3. Prefab インポート時の自動処理（または **SPELs-DIecast > Rebuild open scenes**）により、`Hello.prefab` のルートに `MoldMetadata` が自動付与されます。`Hello.prefab` のルートを選択し、`MoldMetadata` の **Scope type**（スコープ型）プルダウンから `HelloLifetime` を選択して保存します。
-4. シーンを作成して保存し、シーン内の空の `GameObject` に `HelloSpawner` をアタッチしてシーンを保存します。
-5. **Play** ボタンを押すと、再生直前にシーンのカタログ生成と静的検証が自動実行され、Console に `Hello, SPELs-DIecast` と出力されます。
+`Hello.prefab` のルートには、Prefab のインポート時（または **Rebuild open scenes** の実行時）に `MoldMetadata` が自動で付きます。**Scope type** のプルダウンで `HelloLifetime` を選んで保存してください。
 
 ---
 
@@ -395,26 +485,67 @@ SPELs-DIecast を迷わず使うための **4 つの概念** を解説します�
 
 ## 1. 個体単位の DI スコープと親子階層
 
-Unity では同じ Prefab から作った複数インスタンス（ウィンドウ、リスト項目、アクターなど）が同時に存在します。シーン単一の DI コンテナだけでは個体同士でイベントや状態が混線しやすくなります。
+Unity では、同じ Prefab から作った複数のインスタンス（ウィンドウ、リスト項目、アクターなど）が同時に存在します。シーン全体で 1 つの DI コンテナだけを使うと、個体同士でイベントや状態が混ざりやすくなります。
 
-SPELs-DIecast では、**1 つの `Mold` インスタンスが 1 つの独立した DI スコープ（`LifetimeObject`）** を持ちます。
+SPELs-DIecast では、**Mold から作られた 1 つ 1 つの「個体」が、それぞれ自分だけの DI スコープを持ちます。**
+
+### 個体は「物理」と「抽象」が重なったもの
+
+1 つの個体は、次の 2 つが 1 組になったものです。
+
+| 層 | 実体 | 中身 |
+|---|---|---|
+| **物理** | Mold から作られた `GameObject` の階層 | 見た目、`MonoBehaviour` の部品 |
+| **抽象** | スコープ（`LifetimeObject`） | その個体専用の DI コンテナ、`EventPort`、使用期間 |
+
+物理の階層だけでも、スコープだけでも、個体とは呼びません。2 つが重なって、はじめて 1 つの個体になります。
 
 ```mermaid
 flowchart TB
-    Root["RootLifetimeScope\n(シーン起動時に自動構築)"]
-    Parent["シーン配置 Mold (親)"]
-    Child["シーン配置 Mold (子)"]
-    Spawn1["生成個体 1\n(独立スコープ + 専用EventPort)"]
-    Spawn2["生成個体 2\n(独立スコープ + 専用EventPort)"]
-
-    Root --> Parent
-    Parent --> Child
-    Parent --> Spawn1
-    Parent --> Spawn2
+    subgraph Individual["1 つの個体（Mold から作られる）"]
+        direction TB
+        Abstract["抽象: スコープ（LifetimeObject）\nDI コンテナ・EventPort・使用期間"]
+        Physical["物理: Mold の GameObject 階層\n見た目・MonoBehaviour の部品"]
+        Abstract <-->|"重なって 1 個体"| Physical
+    end
 ```
 
-- **兄弟個体間の分離**: 同じ親から生まれた生成個体 1 と生成個体 2 はそれぞれローカルなスコープに `EventPort<T>` やサービスを登録するため、互いに混線しません。
-- **親スコープからの継承**: 子スコープは親スコープ（および `RootLifetimeScope`）に登録された共通サービスや上位イベント通信路をそのまま注入して利用できます。
+### 親子は、物理と抽象の両方で同じ向きにそろう
+
+個体は階層になります。**子の個体は、親の個体の「中」に作られます。** 物理は親の階層の下に、抽象は親のスコープの下に置かれ、両方の親子関係が一致します。
+
+```mermaid
+flowchart TB
+    subgraph Root["Root（シーン起動時に自動構築。RootLifetimeScope）"]
+        direction TB
+        subgraph Parent["親の個体"]
+            direction TB
+            ParentLayers["抽象: 親のスコープ（共通のサービス・イベントを持つ）\n物理: 親の Mold の階層"]
+            subgraph Child2["子の個体 2"]
+                Child2Layers["抽象: 子 2 のスコープ\n物理: 子 2 の Mold の階層"]
+            end
+            subgraph Child1["子の個体 1"]
+                Child1Layers["抽象: 子 1 のスコープ\n物理: 子 1 の Mold の階層"]
+            end
+        end
+    end
+```
+
+- **兄弟の個体は分離される**: 子の個体 1 と 2 は、それぞれ自分のスコープに `EventPort<T>` やサービスを登録するので、互いに混ざりません。
+- **親からは継承される**: 子のスコープは、親のスコープ（と Root）に登録された共通のサービスやイベントを、そのまま注入されて使えます。
+- **親が終了すると、子も終了する**: 親の個体が終わるとき、その中の子の個体も先に終了します。
+
+### 個体の作られ方（3 種類）
+
+実際に作られるものは、個体の種類で少し違います。
+
+| 種類 | 抽象（スコープ）の置き場所 | 物理（Mold の階層）の置き場所 | 親のスコープ |
+|---|---|---|---|
+| **Root** | シーン起動用の `GameObject` に付く | なし | なし |
+| **シーンに配置した Mold** | 置いた Mold の `GameObject` に、**スコープが直接付く**（物理と抽象が同じ `GameObject`） | 置いた場所のまま | 最も近い親の配置 Mold。無ければ Root |
+| **`Factory` / `PooledFactory` で生成した Mold** | 親のスコープの `GameObject` の子に、スコープ用の `GameObject` が作られる | **Spawner の `Transform` の下**に、Mold の実体が置かれる | Spawner が属するスコープ（シーン直下の Spawner なら Root） |
+
+生成した Mold では、スコープ用の `GameObject` と Mold の実体が別の `GameObject` ですが、1 組として生成・表示・終了・プールへの返却をそろえて行うので、利用者は 1 個の個体として扱えます。Spawner は親の個体の部品なので、**子の Mold の実体は、親の Mold の階層の中に現れます。**
 
 ---
 
@@ -544,33 +675,83 @@ public void Subscribe(SubscriptionContext context)
 }
 ```
 
-### プール再利用時の寿命境界（実コードの処理順）
+### プールで再利用されるときの流れ（機能を 2 つずつ見る）
 
-`PooledFactory` では、**1 つの `LifetimeObject` の上で複数の `UsageLifetime` が直列に入れ替わります**。終了時は `UsageLifetime` 破棄（購読解除）→ `Release()` → 非表示化 → 旧期間 Hub 完了化の順で進みます。
+`PooledFactory` で作った個体は、使い終わるとプールへ戻り、次の `Spawn` で再利用されます。この間、いくつかの機能が連動して動きます。連動の全体を一度に見ると複雑なので、関係の深い 2 つずつに分けて説明します。
+
+#### ① Spawner と個体：貸し出しと返却
+
+個体そのもの（`GameObject` と DI コンテナ）は、プールに残って使い回されます。
 
 ```mermaid
 sequenceDiagram
-    participant Spawner as Spawner<br/>(PooledFactory)
-    participant LO as LifetimeObject<br/>GameObject + 固定DIコンテナ
-    participant UL as UsageLifetime<br/>1貸出の購読寿命 + 期間専用Hub
-    participant Comp as スコープ内部品<br/>(MonoBehaviour)
+    participant Spawner as Spawner（PooledFactory）
+    participant Unit as 個体（スコープ＋Mold）
 
-    Note over Spawner,Comp: 初回貸出 (1回目の Spawn)
-    Spawner->>LO: 初回のみ Instantiate + Build()
-    LO->>UL: UsageLifetime (1回目) を新規作成
-    LO->>Comp: Injection(引数1) → UpdateView<br/>→ Subscribe(1回目) → 表示ON (初回Awake)
-    Note over UL,Comp: 使用中 (1回目)<br/>購読は 1回目の UsageLifetime に紐づく
-    Comp->>LO: hub.End.OnNext(new EndRequest())
-    LO->>UL: 1. UsageLifetime (1回目) 破棄 (購読解除)
-    LO->>Comp: 2. Release() → 3. 表示OFF
-    LO->>UL: 4. 旧期間Hub 完了化 → 5. 引数クリア (プール待機)
-
-    Note over Spawner,Comp: 再貸出 (2回目の Spawn — Instantiate / Build なし)
-    Spawner->>LO: プールから既存 LifetimeObject を取得
-    LO->>UL: UsageLifetime (2回目) を新規作成 (別インスタンス)
-    LO->>Comp: Injection(引数2) → UpdateView<br/>→ Subscribe(2回目) → 表示ON (Awake再実行なし)
-    Note over Spawner,Comp: LifetimeObject は同一のまま、<br/>UsageLifetime だけが 1回目 → 2回目 へ切り替わる
+    Spawner->>Unit: 1 回目の Spawn（プールが空）
+    Note over Unit: 新規に作る（Instantiate と Build）
+    Unit-->>Spawner: 使用開始
+    Unit->>Spawner: EndRequest を受けて、プールへ戻る
+    Spawner->>Unit: 2 回目の Spawn（プールに待機中の個体あり）
+    Note over Unit: 作り直さず、そのまま再利用する
 ```
+
+#### ② 個体と使用期間：個体は同じまま、使用期間だけ入れ替わる
+
+「使用期間」は、`Spawn` から終了までの 1 回分の期間です。購読の寿命は、この使用期間に紐づきます（`context.Lifetime`）。
+
+```mermaid
+sequenceDiagram
+    participant Unit as 個体（作り直さない）
+    participant Period as 使用期間（context.Lifetime）
+
+    Unit->>Period: 1 回目の貸し出し：使用期間 1 を新しく作る
+    Note over Period: 使用期間 1 の間だけ購読が有効
+    Unit->>Period: 終了：使用期間 1 を破棄する
+    Unit->>Period: 2 回目の貸し出し：使用期間 2 を、別のものとして新しく作る
+    Note over Period: 前の貸し出しの購読は残っていない
+```
+
+#### ③ 部品と使用期間：購読の登録と一括解除
+
+`AddTo(context.Lifetime)` で登録した購読は、使用期間が破棄されるときにまとめて解除されます。
+
+```mermaid
+sequenceDiagram
+    participant Part as 部品（MonoBehaviour）
+    participant Period as 使用期間
+
+    Part->>Period: Subscribe の中で購読を AddTo で登録する
+    Note over Part,Period: 使用中は、イベントが部品に届く
+    Period->>Part: 終了時に、登録された購読を登録順に解除する
+    Note over Part,Period: 再貸し出しでは、新しい使用期間へ登録し直す
+```
+
+#### ④ Spawner と部品：貸し出しのたびに、新しい引数が注入される
+
+個体が同じでも、`Spawn` で渡した引数は貸し出しごとに差し替わります。
+
+```mermaid
+sequenceDiagram
+    participant Spawner as Spawner
+    participant Part as 部品（Injection）
+
+    Spawner->>Part: Spawn(引数 A)
+    Note over Part: Injection で引数 A を受け取る
+    Spawner->>Part: （返却のあと）Spawn(引数 B)
+    Note over Part: Injection がもう一度呼ばれ、引数 B を受け取る
+```
+
+#### 終了のときの後始末の順序
+
+終了を要求すると（`hub.End.OnNext(new EndRequest())`）、次の順に進みます。
+
+1. 子の個体を先に終了する。
+2. 使用期間を破棄して、`AddTo` で登録した購読を解除する。
+3. `Release()` を、登録の逆順で呼ぶ。
+4. 個体を非表示にする。
+5. その貸し出しの `LifecycleEventHub` を閉じ、引数の参照をクリアする。
+6. プールへ戻る（待機数が上限に達していれば破棄される）。
 
 ::: danger 再利用バグを防ぐ鉄則
 1. **可変の生成引数は必ず `Injection(InjectableResolver)` で毎回受け取る**: 固定 DI コンテナ内の `Singleton` コンストラクタで初回引数をキャッシュすると、2回目の貸出時に古い引数が残ります。
@@ -642,7 +823,6 @@ namespace MyApp.Notifications
 
         protected override void Register(ComponentRegister register)
         {
-            // Editor で事前保存済みの部品配列から引く（実行時の GetComponentsInChildren なし）
             register.ComponentInChild<ToastPresenter>();
             register.ComponentInChild<ToastView>();
         }

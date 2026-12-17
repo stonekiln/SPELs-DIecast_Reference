@@ -13,26 +13,67 @@ SPELs-DIecast を迷わず使うための **4 つの概念** を解説します�
 
 ## 1. 個体単位の DI スコープと親子階層
 
-Unity では同じ Prefab から作った複数インスタンス（ウィンドウ、リスト項目、アクターなど）が同時に存在します。シーン単一の DI コンテナだけでは個体同士でイベントや状態が混線しやすくなります。
+Unity では、同じ Prefab から作った複数のインスタンス（ウィンドウ、リスト項目、アクターなど）が同時に存在します。シーン全体で 1 つの DI コンテナだけを使うと、個体同士でイベントや状態が混ざりやすくなります。
 
-SPELs-DIecast では、**1 つの `Mold` インスタンスが 1 つの独立した DI スコープ（`LifetimeObject`）** を持ちます。
+SPELs-DIecast では、**Mold から作られた 1 つ 1 つの「個体」が、それぞれ自分だけの DI スコープを持ちます。**
+
+### 個体は「物理」と「抽象」が重なったもの
+
+1 つの個体は、次の 2 つが 1 組になったものです。
+
+| 層 | 実体 | 中身 |
+|---|---|---|
+| **物理** | Mold から作られた `GameObject` の階層 | 見た目、`MonoBehaviour` の部品 |
+| **抽象** | スコープ（`LifetimeObject`） | その個体専用の DI コンテナ、`EventPort`、使用期間 |
+
+物理の階層だけでも、スコープだけでも、個体とは呼びません。2 つが重なって、はじめて 1 つの個体になります。
 
 ```mermaid
 flowchart TB
-    Root["RootLifetimeScope\n(シーン起動時に自動構築)"]
-    Parent["シーン配置 Mold (親)"]
-    Child["シーン配置 Mold (子)"]
-    Spawn1["生成個体 1\n(独立スコープ + 専用EventPort)"]
-    Spawn2["生成個体 2\n(独立スコープ + 専用EventPort)"]
-
-    Root --> Parent
-    Parent --> Child
-    Parent --> Spawn1
-    Parent --> Spawn2
+    subgraph Individual["1 つの個体（Mold から作られる）"]
+        direction TB
+        Abstract["抽象: スコープ（LifetimeObject）\nDI コンテナ・EventPort・使用期間"]
+        Physical["物理: Mold の GameObject 階層\n見た目・MonoBehaviour の部品"]
+        Abstract <-->|"重なって 1 個体"| Physical
+    end
 ```
 
-- **兄弟個体間の分離**: 同じ親から生まれた生成個体 1 と生成個体 2 はそれぞれローカルなスコープに `EventPort<T>` やサービスを登録するため、互いに混線しません。
-- **親スコープからの継承**: 子スコープは親スコープ（および `RootLifetimeScope`）に登録された共通サービスや上位イベント通信路をそのまま注入して利用できます。
+### 親子は、物理と抽象の両方で同じ向きにそろう
+
+個体は階層になります。**子の個体は、親の個体の「中」に作られます。** 物理は親の階層の下に、抽象は親のスコープの下に置かれ、両方の親子関係が一致します。
+
+```mermaid
+flowchart TB
+    subgraph Root["Root（シーン起動時に自動構築。RootLifetimeScope）"]
+        direction TB
+        subgraph Parent["親の個体"]
+            direction TB
+            ParentLayers["抽象: 親のスコープ（共通のサービス・イベントを持つ）\n物理: 親の Mold の階層"]
+            subgraph Child2["子の個体 2"]
+                Child2Layers["抽象: 子 2 のスコープ\n物理: 子 2 の Mold の階層"]
+            end
+            subgraph Child1["子の個体 1"]
+                Child1Layers["抽象: 子 1 のスコープ\n物理: 子 1 の Mold の階層"]
+            end
+        end
+    end
+```
+
+- **兄弟の個体は分離される**: 子の個体 1 と 2 は、それぞれ自分のスコープに `EventPort<T>` やサービスを登録するので、互いに混ざりません。
+- **親からは継承される**: 子のスコープは、親のスコープ（と Root）に登録された共通のサービスやイベントを、そのまま注入されて使えます。
+- **親が終了すると、子も終了する**: 親の個体が終わるとき、その中の子の個体も先に終了します。
+
+### 個体の作られ方（3 種類）
+
+実際に作られるものは、個体の種類で少し違います。
+
+| 種類 | 抽象（スコープ）の置き場所 | 物理（Mold の階層）の置き場所 | 親のスコープ |
+|---|---|---|---|
+| **Root** | シーン起動用の `GameObject` に付く | なし | なし |
+| **シーンに配置した Mold** | 置いた Mold の `GameObject` に、**スコープが直接付く**（物理と抽象が同じ `GameObject`） | 置いた場所のまま | 最も近い親の配置 Mold。無ければ Root |
+| **`Factory` / `PooledFactory` で生成した Mold** | 親のスコープの `GameObject` の子に、スコープ用の `GameObject` が作られる | **Spawner の `Transform` の下**に、Mold の実体が置かれる | Spawner が属するスコープ（シーン直下の Spawner なら Root） |
+
+生成した Mold では、スコープ用の `GameObject` と Mold の実体が別の `GameObject` ですが、1 組として生成・表示・終了・プールへの返却をそろえて行うので、利用者は 1 個の個体として扱えます。Spawner は親の個体の部品なので、**子の Mold の実体は、親の Mold の階層の中に現れます。**
 
 ---
 
@@ -162,33 +203,83 @@ public void Subscribe(SubscriptionContext context)
 }
 ```
 
-### プール再利用時の寿命境界（実コードの処理順）
+### プールで再利用されるときの流れ（機能を 2 つずつ見る）
 
-`PooledFactory` では、**1 つの `LifetimeObject` の上で複数の `UsageLifetime` が直列に入れ替わります**。終了時は `UsageLifetime` 破棄（購読解除）→ `Release()` → 非表示化 → 旧期間 Hub 完了化の順で進みます。
+`PooledFactory` で作った個体は、使い終わるとプールへ戻り、次の `Spawn` で再利用されます。この間、いくつかの機能が連動して動きます。連動の全体を一度に見ると複雑なので、関係の深い 2 つずつに分けて説明します。
+
+#### ① Spawner と個体：貸し出しと返却
+
+個体そのもの（`GameObject` と DI コンテナ）は、プールに残って使い回されます。
 
 ```mermaid
 sequenceDiagram
-    participant Spawner as Spawner<br/>(PooledFactory)
-    participant LO as LifetimeObject<br/>GameObject + 固定DIコンテナ
-    participant UL as UsageLifetime<br/>1貸出の購読寿命 + 期間専用Hub
-    participant Comp as スコープ内部品<br/>(MonoBehaviour)
+    participant Spawner as Spawner（PooledFactory）
+    participant Unit as 個体（スコープ＋Mold）
 
-    Note over Spawner,Comp: 初回貸出 (1回目の Spawn)
-    Spawner->>LO: 初回のみ Instantiate + Build()
-    LO->>UL: UsageLifetime (1回目) を新規作成
-    LO->>Comp: Injection(引数1) → UpdateView<br/>→ Subscribe(1回目) → 表示ON (初回Awake)
-    Note over UL,Comp: 使用中 (1回目)<br/>購読は 1回目の UsageLifetime に紐づく
-    Comp->>LO: hub.End.OnNext(new EndRequest())
-    LO->>UL: 1. UsageLifetime (1回目) 破棄 (購読解除)
-    LO->>Comp: 2. Release() → 3. 表示OFF
-    LO->>UL: 4. 旧期間Hub 完了化 → 5. 引数クリア (プール待機)
-
-    Note over Spawner,Comp: 再貸出 (2回目の Spawn — Instantiate / Build なし)
-    Spawner->>LO: プールから既存 LifetimeObject を取得
-    LO->>UL: UsageLifetime (2回目) を新規作成 (別インスタンス)
-    LO->>Comp: Injection(引数2) → UpdateView<br/>→ Subscribe(2回目) → 表示ON (Awake再実行なし)
-    Note over Spawner,Comp: LifetimeObject は同一のまま、<br/>UsageLifetime だけが 1回目 → 2回目 へ切り替わる
+    Spawner->>Unit: 1 回目の Spawn（プールが空）
+    Note over Unit: 新規に作る（Instantiate と Build）
+    Unit-->>Spawner: 使用開始
+    Unit->>Spawner: EndRequest を受けて、プールへ戻る
+    Spawner->>Unit: 2 回目の Spawn（プールに待機中の個体あり）
+    Note over Unit: 作り直さず、そのまま再利用する
 ```
+
+#### ② 個体と使用期間：個体は同じまま、使用期間だけ入れ替わる
+
+「使用期間」は、`Spawn` から終了までの 1 回分の期間です。購読の寿命は、この使用期間に紐づきます（`context.Lifetime`）。
+
+```mermaid
+sequenceDiagram
+    participant Unit as 個体（作り直さない）
+    participant Period as 使用期間（context.Lifetime）
+
+    Unit->>Period: 1 回目の貸し出し：使用期間 1 を新しく作る
+    Note over Period: 使用期間 1 の間だけ購読が有効
+    Unit->>Period: 終了：使用期間 1 を破棄する
+    Unit->>Period: 2 回目の貸し出し：使用期間 2 を、別のものとして新しく作る
+    Note over Period: 前の貸し出しの購読は残っていない
+```
+
+#### ③ 部品と使用期間：購読の登録と一括解除
+
+`AddTo(context.Lifetime)` で登録した購読は、使用期間が破棄されるときにまとめて解除されます。
+
+```mermaid
+sequenceDiagram
+    participant Part as 部品（MonoBehaviour）
+    participant Period as 使用期間
+
+    Part->>Period: Subscribe の中で購読を AddTo で登録する
+    Note over Part,Period: 使用中は、イベントが部品に届く
+    Period->>Part: 終了時に、登録された購読を登録順に解除する
+    Note over Part,Period: 再貸し出しでは、新しい使用期間へ登録し直す
+```
+
+#### ④ Spawner と部品：貸し出しのたびに、新しい引数が注入される
+
+個体が同じでも、`Spawn` で渡した引数は貸し出しごとに差し替わります。
+
+```mermaid
+sequenceDiagram
+    participant Spawner as Spawner
+    participant Part as 部品（Injection）
+
+    Spawner->>Part: Spawn(引数 A)
+    Note over Part: Injection で引数 A を受け取る
+    Spawner->>Part: （返却のあと）Spawn(引数 B)
+    Note over Part: Injection がもう一度呼ばれ、引数 B を受け取る
+```
+
+#### 終了のときの後始末の順序
+
+終了を要求すると（`hub.End.OnNext(new EndRequest())`）、次の順に進みます。
+
+1. 子の個体を先に終了する。
+2. 使用期間を破棄して、`AddTo` で登録した購読を解除する。
+3. `Release()` を、登録の逆順で呼ぶ。
+4. 個体を非表示にする。
+5. その貸し出しの `LifecycleEventHub` を閉じ、引数の参照をクリアする。
+6. プールへ戻る（待機数が上限に達していれば破棄される）。
 
 ::: danger 再利用バグを防ぐ鉄則
 1. **可変の生成引数は必ず `Injection(InjectableResolver)` で毎回受け取る**: 固定 DI コンテナ内の `Singleton` コンストラクタで初回引数をキャッシュすると、2回目の貸出時に古い引数が残ります。
