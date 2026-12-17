@@ -13,7 +13,7 @@ description: SPELs-DIecast (com.stonekiln.spels-diecast 1.1+) の概要、最小
 
 ## 10行で見る SPELs-DIecast
 
-Prefab を「型付き引数を受け取る鋳型（**Mold**）」として事前登録し、`PooledFactory` から引数付きで貸し出します。
+Prefab を「型付き引数を受け取る鋳型（**Mold**）」として登録し、`PooledFactory` から引数付きで貸し出す、最小の例です。
 
 ```csharp
 using System;
@@ -33,7 +33,16 @@ public class NoticeSpawner : MonoBehaviour, ILifetimeSpawner
 }
 ```
 
-生成された個体（`Mold` から作った 1 つのインスタンス）は自分専用の DI スコープとイベント通信路を持ち、終了要求（`hub.End.OnNext(new EndRequest())`）で購読解除・後始末・非表示化を行ってプールへ戻ります。
+このコードでは、次のことが起きます。
+
+| コード | 実行時に行われる処理 |
+|---|---|
+| `[Mold("UI/Notice")]` | Mold 配置フォルダ（既定 `Assets/DIecastMolds`）の `UI/Notice.prefab` を指します。Prefab とフィールドの対応は、Editor が事前に保存した情報から取り出されるので、実行時にフォルダを検索する処理はありません。 |
+| `SpawnConfigure` | このスポナーが属するスコープの起動時に 1 回呼ばれます。`Inject(out noticePool, maxRetained: 32)` が、フィールドに `PooledFactory` を代入します。`32` は、使い終わって待機している個体を最大 32 個まで残す指定です。 |
+| `noticePool.Spawn(message)` | 待機している個体があれば再利用し、無ければ新しく作ります。新規のときは、スコープ用の `GameObject` を作り、Mold を `Instantiate` し、DI コンテナを構築します。どちらの場合も、続けて `message`（`string`）を部品へ注入し、購読を登録してから表示します。 |
+| 個体が `EndRequest` を送る | 購読が解除され、非表示になってプールへ戻ります。待機数が 32 に達していれば破棄されます。 |
+
+Mold 側には、引数の型を宣言するスコープ型（`[MoldArgument(typeof(string))]` を付けた `LifetimeObject` 派生クラス）が必要です。その書き方は [Getting Started](/getting-started) で動かしながら説明します。
 
 ---
 
@@ -50,7 +59,7 @@ public class NoticeSpawner : MonoBehaviour, ILifetimeSpawner
 
 ## 向くケース・向かないケース
 
-- **向くケース**: 複数インスタンスが同時に存在し、内部に複数のコンポーネント・イベント・UI・プーリングを持つオブジェクト（画面・ダイアログ・HUD・アクター・アイテム等）を VContainer + R3 で整理したいプロジェクト。
+- **向くケース**: 多様なオブジェクトの管理と、それらの相互作用を、イベントを使ったリアクティブなプログラミングで処理したい場合。同時に複数存在し、それぞれが内部に複数の部品・イベント・状態・寿命を持つオブジェクト（画面・ダイアログ・HUD・アクター・アイテム等）が当てはまります。
 - **向かないケース**: 単純なパーティクルや弾丸 1 部品だけの軽量オブジェクト（標準の `UnityEngine.Pool.ObjectPool` で十分）、または VContainer / R3 を使わない構成。
 
 ---
@@ -76,7 +85,7 @@ flowchart TB
 ## 読む順番（導入から運用まで）
 
 1. **[導入する — Getting Started](/getting-started)**: OpenUPM で導入し、最小サンプルを動かして Console に出力する。
-2. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の違い、`LifetimeObject` と `UsageLifetime` の寿命境界を押さえる。
+2. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の使い分け（ボールの例）と、購読の寿命を押さえる。
 3. **使いたい機能へ進む**:
    - **[Scopes & Ownership](/scopes)** — `Install` / `Register` の書き方、別 `Canvas` UI の追跡
    - **[Prefabs, Molds & Preview](/prefabs-and-molds)** — `Factory` / `PooledFactory` / シーン配置の選び方、`ViewBinding` プレビュー
@@ -84,7 +93,7 @@ flowchart TB
    - **[Lifetimes & Pooling](/lifetimes-and-pooling)** — 7 段階同期開始・`1.1.0+` の `Awake` 位置・返却と親子プール契約
    - **[Input System Integration](/input-system)** — Action Map の共有／排他／優先順位と UI ゲート（任意連携・実験的）
 4. **[エラーを直す — Diagnostics & Guards](/diagnostics)** / **[Error Reference（エラー解説）](/errors)**: Play 停止・ビルド中断・配置時エラーの症状別対処と、`1.1.2+` 例外 ID（`SPELS0001`〜）の逆引き。
-5. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`0.4.x` からの移行・バージョン別変更要点。
+5. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`1.0.0` 以降の版ごとの変更要点。`0.x` から更新する場合は [Legacy](/legacy) を見ます。
 
 ::: tip 独自の `.asmdef` を使う場合
 `Assembly-CSharp` からは追加設定なしで利用できます。独自の `.asmdef` から参照する場合は、Assembly Definition References に `DIecast.Runtime`（Input System 連携を使う場合は `DIecast.Runtime.InputSystem` / `DIecast.Runtime.InputSystem.UI`）を追加してください。
