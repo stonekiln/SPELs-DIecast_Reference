@@ -1,0 +1,126 @@
+---
+title: Public API & Migration (Public API List, Profiler Markers, and Migration Guide)
+description: The public API list of SPELs-DIecast 1.1+, Profiler markers (1.0.1+), SemVer, and per-version changes and things to check since 1.0.0.
+---
+
+# Public API & Migration (Public API, Measurement, and Migration)
+
+This page collects the **public API list (`1.1+`)** that users handle directly in code, the **Profiler markers (`1.0.1+`)**, and **the key points of the versions since `1.0.0` where you need to check behavior**. For the full change history, see [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) in the main repository. Information on versions before the stable release (`1.0.0`) is collected in [Legacy (Before 1.0.0)](/en/legacy).
+
+---
+
+## 1. Public API List (`using DIecast.<feature group>;`)
+
+### 1.1 `DIecast.Scopes`
+
+| Public type | Declaration and inheritance | Main public / `protected` members |
+|---|---|---|
+| `LifetimeObject` | `public abstract class : LifetimeScope` | `IReadOnlyList<GameObject> ChildObjects { get; }`<br>`protected abstract void Install(ContainerInstaller installer)`<br>`protected abstract void Register(ComponentRegister register)` |
+| `ContainerInstaller` | `public class` | `void Install<T>() where T : IInstaller, new()` |
+| `ComponentRegister` | `public class` | `RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour` |
+| `IInjectable` | `public interface` | `void Injection(InjectableResolver resolver)` |
+| `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
+| `LifetimeOwnership` | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
+
+### 1.2 `DIecast.Prefabs`
+
+| Public type | Declaration and inheritance | Main public members |
+|---|---|---|
+| `MoldAttribute` | `[AttributeUsage(Field)] public sealed class : Attribute` | `MoldAttribute(string path)` / `string Path { get; }` |
+| `MoldArgumentAttribute` | `[AttributeUsage(Class, AllowMultiple = true)] public sealed class : Attribute` | `MoldArgumentAttribute(Type type)` / `Type Type { get; }` |
+| `ILifetimeSpawner` | `public interface` | `void SpawnConfigure(SpawnerBuilder builder)` |
+| `SpawnerBuilder` | `public sealed class` | `SpawnerInjector Register()` (`Register(GameObject)` is for migration) |
+| `Factory<TDelegate>` | `public sealed class : IMoldFactory where TDelegate : Delegate` | `TDelegate Spawn { get; }` (non-pooled creation) |
+| `PooledFactory<TDelegate>` | `public sealed class : IMoldFactory where TDelegate : Delegate` | `TDelegate Spawn { get; }` (pooled reuse creation) |
+| `MoldObjects` | `public static class` | `static GameObject Load(string path)` |
+
+#### How to Call `builder.Register().Inject(...)`
+
+```csharp
+// Non-pooled Factory<TDelegate>
+builder.Register().Inject(out dialogFactory);
+builder.Register().Inject(out secondDialogFactory, nameof(secondDialogFactory));
+
+// Pooled reuse PooledFactory<TDelegate> (maxRetained defaults to 64, must be 1 or more)
+builder.Register().Inject(out bannerPool, maxRetained: 32);
+builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetained: 8);
+```
+
+### 1.3 `DIecast.Events` (Core Communication)
+
+| Public type | Declaration and inheritance | Main public members |
+|---|---|---|
+| `EventObject` | `public abstract record` | The base `record` of every event |
+| `RequestEvent` / `ResponseEvent` | `public abstract record : EventObject` | The base `record`s for the request / response of `EventExchanger` |
+| `EventPort<T>` | `public class : Subject<T> where T : EventObject` | All members of R3's `Subject<T>` (`OnNext`, `Subscribe`, and so on) |
+| `EventExchanger<TReq, TRes>` | `[EventHub] public class` | `EventPort<TReq> Request { get; private set; }`<br>`EventPort<TRes> Response { get; private set; }`<br>`EventExchangerObservable<TReq, TRes> AsObservable()` |
+| `EventExchangerObservable<TReq, TRes>` | `public class` | `IDisposable Subscribe(Func<TReq, TRes> func)` |
+| `EventHubAttribute` | `[AttributeUsage(Class, Inherited = false)] public sealed class : Attribute` | `EventHubAttribute(Lifetime lifetime = Lifetime.Singleton)` |
+| `BuilderExtensions` | `public static class` | `RegisterEvent<TEvent>(this IContainerBuilder, Lifetime = Singleton)`<br>`RegisterEventHub<THub>(this IContainerBuilder)` |
+| `EventBusExtensions` | `public static class` | `Switch<TReq, TRes>(this Observable<TReq>, Subject<TRes>)` |
+
+### 1.4 `DIecast.Events` (Optional Input System Integration, Experimental)
+
+| Assembly | Public type | Main public members |
+|---|---|---|
+| `DIecast.Runtime.InputSystem` | `InputPhase` | `enum { Started, Performed, Canceled }` |
+| `DIecast.Runtime.InputSystem` | `IInputPressFilter` | `bool Blocks(InputAction action, InputAction.CallbackContext context)` |
+| `DIecast.Runtime.InputSystem` | `InputActionBridge` | `static IDisposable Publish<TEvent>(leases, action, port, create)` |
+| `DIecast.Runtime.InputSystem` | `InputMapLeases` | `Find(string)`, `IsActive(string)`, `Acquire(string)`, `AcquireExclusive(string)`, `AddFilter(IInputPressFilter)`, `Subscribe(...)`, `Priority` |
+| `DIecast.Runtime.InputSystem` | `InputMapPriority` | `IReadOnlyList<string> Maps`, `InputActionAsset Reference`, `RankOf(string)`, `Create(params string[])` |
+| `DIecast.Runtime.InputSystem` | `InputSystemHost` / `InputSystemInstaller` / `InputSystemLifetime` / `InputMapRequester` | `InputSystemHost.Leases`, the base scope type, and the component that requests Map leases |
+| `DIecast.Runtime.InputSystem.UI` | `InputUiGate` / `UiPressFilter` | The gate that blocks pointer presses from going through uGUI |
+
+### 1.5 `DIecast.Lifetimes`
+
+| Public type | Declaration and inheritance | Main public members |
+|---|---|---|
+| `UsageLifetime` | `public sealed class : IDisposable` | `CancellationToken Token { get; }` / `bool IsDisposed { get; }` / `Dispose()` |
+| `UsageLifetimeExtensions` | `public static class` | `static T AddTo<T>(this T resource, UsageLifetime lifetime) where T : IDisposable` |
+| `IViewUpdatable` / `IViewBindable` | `public interface` | `UpdateView(ViewContext)` / `ViewBinding View { get; }` (mutually exclusive on the same component) |
+| `ViewBinding` | `public abstract class` | `ViewBinding.Of<T1..T3>(source..., update, updated = null)` |
+| `IUsageSubscriber` / `IReleasable` | `public interface` | `Subscribe(SubscriptionContext)` / `Release()` |
+| `IViewUpdater` / `ISubscriberComponent` / `ISubscribingViewUpdater` | `public interface` | Composite interfaces with `IInjectable` |
+| `ViewContext` / `SubscriptionContext` | `public sealed class` | `UpdatedView`, `Lifetime`, `Subscribed`, `Fail(Exception)` |
+| `EndRequest` / `DestroyRequest` / `SpawnRequest` | `public record : RequestEvent` | Normal end, forced destroy, and a request to create a child |
+| `LifecycleEventHub` | `[EventHub] public record` | `End`, `Destroy`, `Spawn` |
+
+### 1.6 Editor API for Custom Builds (`DIecast.Editor`)
+
+- `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)`: the pre-baking entry points to call from CI or right before a custom `BuildPipeline.BuildPlayer`.
+
+---
+
+## 2. List of Profiler Markers (`1.0.1+`)
+
+They are recorded as `ProfilerCategory.Scripts` only in the Editor and in Development builds (no overhead in Release builds).
+
+| Marker name | Section measured |
+|---|---|
+| `SPELs-DIecast.Spawn` | The whole Factory `Spawn` call (for a new one, creation, construction, and start of use; for a reused one, start of use) |
+| `SPELs-DIecast.CreateScope` | From creating the scope's GameObject to `Build` (inside `Spawn`) |
+| `SPELs-DIecast.Build` | Building VContainer's container (inside `CreateScope` and the scene start) |
+| `SPELs-DIecast.BeginUse` | The start of use (from `Injection` to enabling display) |
+| `SPELs-DIecast.End` | The cleanup at the end of use, and the return to the pool or destruction |
+| `SPELs-DIecast.SceneStart` | Building the Root at scene start and starting the placed Molds |
+
+::: tip A note for measuring
+If VContainer's `EnableDiagnostics` is on, a stack trace is captured on every registration and resolution (it can be on in a Player build too). When you measure the processing time of SPELs-DIecast, **check with `EnableDiagnostics` both on and off**.
+:::
+
+---
+
+## 3. Versioning Policy and Changes by Version
+
+From `1.0.0` on, we follow **SemVer** (a major version for a change that breaks compatibility, a minor version for added features, and a patch version for fixes and tweaks).
+
+### 3.1 What to Check or Change by Version
+
+| Version | What to check or migrate | Storage format / regeneration |
+|---|---|---|
+| **`1.1.3`** | **`1.1.2` does not compile in a project that has the Input System (`com.unity.inputsystem`)** (`CS0122: 'SpelsMessage' is inaccessible`), so update to `1.1.3`. It only fixes a missing `InternalsVisibleTo`, with no public API or behavior change. No effect on projects that do not use the Input System. | `5` (no regeneration needed) |
+| **`1.1.2`** | Exception and Console messages and the Editor's guidance are now **in English**, with an ID in the form `SPELS0007` and the URL of an explanation page ([Error Reference](/en/errors)). If you have tests or log monitoring that match on a message with `Contains`, change them to look for the ID. No public API or behavior change. | `5` (no regeneration needed) |
+| **`1.1.1`** | Security and robustness fixes (escaping of Input generated output, protection of handwritten files, wrapping `IReadOnlyList` as read-only, and so on). No behavior or API change. | `5` (no regeneration needed) |
+| **`1.1.0`** | **Behavior change**: a newly created Mold is now created inactive, and the first `Awake` / `OnEnable` runs only once in phase 7 (when shown, after injection, UpdateView, and subscription). Review any code that assumes `Awake` runs before injection. | `5` (no regeneration needed) |
+| **`1.0.1` to `1.0.4`** | Added Profiler markers (`1.0.1`), reduced temporary memory allocation at the start and end of use (`1.0.2` to `1.0.3`), and shortened the Editor's pre-baking and diagnostics wait time (`1.0.4`). No behavior or API change. | `5` (no regeneration needed) |
+| **`1.0.0`** | Stable release and support for the standard OpenUPM installation (keeps the implementation and storage format of `0.6.1`). | `5` (no regeneration needed) |

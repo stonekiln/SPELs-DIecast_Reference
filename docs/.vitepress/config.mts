@@ -63,10 +63,9 @@ export default defineConfig({
   },
 
   themeConfig: {
-    // Phase 1 has full 10 pages in Japanese (/) and an English landing vessel (/en/).
-    // Setting i18nRouting: false ensures the top language switch always routes cleanly
-    // between / and /en/ with zero 404s from any subpage.
-    i18nRouting: false,
+    // 日本語（/）と英語（/en/）は全ページ 1 対 1 で用意している。
+    // i18nRouting: true で、上部の言語切り替えが同じページの対応する言語版へ移る。
+    i18nRouting: true,
 
     // ナビバーの左上のアイコン(docs/public/favicon.svg)。VitePress が base を付ける。
     logo: '/favicon.svg',
@@ -238,30 +237,57 @@ export default defineConfig({
         'Scoped DI, Pre-Baked Mold Prefabs, Typed Event Communication, and Lifecycle Pooling Framework for Unity 6 (6000.3+)',
       themeConfig: {
         nav: [
-          { text: 'Home (EN)', link: '/en/' },
-          { text: '日本語版リファレンス (Full Docs)', link: '/' },
+          { text: 'Overview', link: '/en/' },
+          { text: 'Introduction', link: '/en/introduction' },
+          { text: 'Install', link: '/en/getting-started' },
+          { text: 'Concepts', link: '/en/concepts' },
+          {
+            text: 'Feature Guides',
+            items: [
+              { text: 'Scopes & Ownership', link: '/en/scopes' },
+              { text: 'Prefabs, Molds & Preview', link: '/en/prefabs-and-molds' },
+              { text: 'Events & EventHub', link: '/en/events' },
+              { text: 'Lifetimes & Pooling', link: '/en/lifetimes-and-pooling' },
+              { text: 'Input System Integration', link: '/en/input-system' },
+            ],
+          },
+          {
+            text: 'Reference',
+            items: [
+              { text: 'Diagnostics & Guards', link: '/en/diagnostics' },
+              { text: 'Error Reference', link: '/en/errors' },
+              { text: 'Public API & Migration', link: '/en/api-and-changelog' },
+              { text: 'Legacy (before 1.0.0)', link: '/en/legacy' },
+            ],
+          },
         ],
         sidebar: [
           {
-            text: 'English Documentation',
-            items: [{ text: 'Overview & Status', link: '/en/' }],
+            text: 'Getting Started',
+            items: [
+              { text: 'Overview', link: '/en/' },
+              { text: 'Introduction (Background and Design Idea)', link: '/en/introduction' },
+              { text: 'Getting Started (Install and Sample)', link: '/en/getting-started' },
+              { text: 'Core Concepts', link: '/en/concepts' },
+            ],
           },
           {
-            text: 'Japanese Reference (1.1+)',
+            text: 'The Four Pillars (SPEL)',
             items: [
-              { text: 'Overview', link: '/' },
-              { text: 'Introduction（はじめに）', link: '/introduction' },
-              { text: 'Getting Started', link: '/getting-started' },
-              { text: 'Core Concepts', link: '/concepts' },
-              { text: 'Scopes & Ownership', link: '/scopes' },
-              { text: 'Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
-              { text: 'Events & EventHub', link: '/events' },
-              { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
-              { text: 'Input System Integration', link: '/input-system' },
-              { text: 'Diagnostics & Guards', link: '/diagnostics' },
-              { text: 'Error Reference（エラー解説）', link: '/errors' },
-              { text: 'Public API & Migration', link: '/api-and-changelog' },
-              { text: 'Legacy (before 1.0.0)', link: '/legacy' },
+              { text: 'Scopes & Ownership', link: '/en/scopes' },
+              { text: 'Prefabs, Molds & Preview', link: '/en/prefabs-and-molds' },
+              { text: 'Events & EventHub', link: '/en/events' },
+              { text: 'Lifetimes & Pooling', link: '/en/lifetimes-and-pooling' },
+            ],
+          },
+          {
+            text: 'Integration, Validation, Reference',
+            items: [
+              { text: 'Input System Integration', link: '/en/input-system' },
+              { text: 'Diagnostics & Guards', link: '/en/diagnostics' },
+              { text: 'Error Reference', link: '/en/errors' },
+              { text: 'Public API & Migration', link: '/en/api-and-changelog' },
+              { text: 'Legacy (before 1.0.0)', link: '/en/legacy' },
             ],
           },
         ],
@@ -270,6 +296,7 @@ export default defineConfig({
           label: 'On this page',
         },
         langMenuLabel: 'Change language',
+        docFooter: { prev: 'Previous page', next: 'Next page' },
         footer: {
           message: `Released under the MIT License — com.stonekiln.spels-diecast (1.1+) · For AI / LLMs: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt (JA)</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
           copyright: 'Copyright © stonekiln',
