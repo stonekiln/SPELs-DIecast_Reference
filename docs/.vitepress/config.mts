@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitepress';
 
 const BASE = '/SPELs-DIecast_Reference/';
+const SITE_ORIGIN = 'https://stonekiln.github.io';
 
 export default defineConfig({
   base: BASE,
@@ -24,15 +25,10 @@ export default defineConfig({
   },
 
   head: [
-    [
-      'link',
-      {
-        rel: 'icon',
-        type: 'image/svg+xml',
-        href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4ed8'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='system-ui,sans-serif' font-size='18' font-weight='700' fill='%23ffffff'%3ES%3C/text%3E%3C/svg%3E",
-      },
-    ],
-    ['meta', { name: 'theme-color', content: '#1d4ed8' }],
+    // 画像は docs/public に置く。head の href には base が自動で付かないため BASE を足す。
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
+    ['link', { rel: 'apple-touch-icon', href: `${BASE}apple-touch-icon.png` }],
+    ['meta', { name: 'theme-color', content: '#14202e' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'SPELs-DIecast Reference (1.1+)' }],
     [
@@ -43,6 +39,12 @@ export default defineConfig({
           'com.stonekiln.spels-diecast (1.1+) 公式技術リファレンス — Scopes / Prefabs / Events / Lifetimes',
       },
     ],
+    // 共有時のカード画像(OGP)。クローラは絶対 URL を要求する。
+    ['meta', { property: 'og:image', content: `${SITE_ORIGIN}${BASE}cover.png` }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '600' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:image', content: `${SITE_ORIGIN}${BASE}cover.png` }],
   ],
 
   markdown: {
@@ -65,6 +67,9 @@ export default defineConfig({
     // Setting i18nRouting: false ensures the top language switch always routes cleanly
     // between / and /en/ with zero 404s from any subpage.
     i18nRouting: false,
+
+    // ナビバーの左上のアイコン(docs/public/favicon.svg)。VitePress が base を付ける。
+    logo: '/favicon.svg',
 
     socialLinks: [
       { icon: 'github', link: 'https://github.com/stonekiln/SPELs-DIecast' },
