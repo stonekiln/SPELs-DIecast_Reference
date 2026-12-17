@@ -91,6 +91,18 @@ async function main() {
     'api-and-changelog.html',
     'legacy.html',
     'en/index.html',
+    'en/introduction.html',
+    'en/getting-started.html',
+    'en/concepts.html',
+    'en/scopes.html',
+    'en/prefabs-and-molds.html',
+    'en/events.html',
+    'en/lifetimes-and-pooling.html',
+    'en/input-system.html',
+    'en/diagnostics.html',
+    'en/errors.html',
+    'en/api-and-changelog.html',
+    'en/legacy.html',
     'llms-full.txt',
     'llms.txt',
   ];
@@ -198,7 +210,7 @@ async function main() {
       }
     }
 
-    if (relMd !== 'api-and-changelog.md' && relMd !== 'legacy.md') {
+    if (!['api-and-changelog.md', 'legacy.md', 'en/api-and-changelog.md', 'en/legacy.md'].includes(relMd)) {
       for (const re of deprecatedApisOutsideMigration) {
         if (re.test(content)) {
           errors.push(`Deprecated pre-0.5.0 API found in active guide docs/${relMd}: matched ${re}`);
@@ -226,6 +238,31 @@ async function main() {
           errors.push(`Mermaid sequenceDiagram contains ';' (truncates text in Mermaid lexer) in docs/${relMd} line ${idx + 1}: "${trimmed}"`);
         }
       });
+    }
+  }
+
+  // 4a. Japanese/English parity: every docs/*.md must have a docs/en/*.md counterpart with the same structure.
+  // The rule (JA changes must be mirrored in EN in the same PR) is documented in README.md.
+  for (const jaFile of fs.readdirSync(docsDir).filter((name) => name.endsWith('.md'))) {
+    const enFile = path.join(docsDir, 'en', jaFile);
+    if (!fs.existsSync(enFile)) {
+      errors.push(`English page is missing for docs/${jaFile}: create docs/en/${jaFile}`);
+      continue;
+    }
+    const ja = describeStructure(fs.readFileSync(path.join(docsDir, jaFile), 'utf8'));
+    const en = describeStructure(fs.readFileSync(enFile, 'utf8'));
+    for (const key of ['h2', 'h3', 'codeFences', 'mermaid']) {
+      if (ja[key] !== en[key]) {
+        errors.push(`JA/EN structure differs in docs/${jaFile}: ${key} ja=${ja[key]} en=${en[key]} (update docs/en/${jaFile} together with the Japanese page)`);
+      }
+    }
+    if (ja.anchors.join(',') !== en.anchors.join(',')) {
+      errors.push(`JA/EN custom anchors differ in docs/${jaFile}: ja=[${ja.anchors.join(', ')}] en=[${en.anchors.join(', ')}]`);
+    }
+  }
+  for (const enFile of fs.readdirSync(path.join(docsDir, 'en')).filter((name) => name.endsWith('.md'))) {
+    if (enFile !== 'index.md' && !fs.existsSync(path.join(docsDir, enFile))) {
+      errors.push(`docs/en/${enFile} has no Japanese counterpart docs/${enFile}`);
     }
   }
 
@@ -311,6 +348,38 @@ async function main() {
   console.log(
     `[verify-build] PASSED: ${htmlFiles.length} HTML files, ${mdFiles.length} Markdown sources, llms-full.txt, base prefix '${BASE_PREFIX}', zero broken links/anchors, zero contamination, local search (${searchSummary}).`
   );
+}
+
+// Counts headings, code fences and mermaid blocks outside of fenced code, plus {#custom-anchor} ids on headings.
+function describeStructure(markdown) {
+  const lines = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').split(/\r?\n/);
+  const result = { h2: 0, h3: 0, codeFences: 0, mermaid: 0, anchors: [] };
+  let inFence = false;
+  for (const line of lines) {
+    if (/^```/.test(line)) {
+      if (!inFence) {
+        result.codeFences += 1;
+        if (/^```mermaid/.test(line)) {
+          result.mermaid += 1;
+        }
+      }
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) {
+      continue;
+    }
+    if (/^## /.test(line)) {
+      result.h2 += 1;
+    } else if (/^### /.test(line)) {
+      result.h3 += 1;
+    }
+    const anchor = line.match(/^#{1,6} .*\{#([A-Za-z0-9_-]+)\}\s*$/);
+    if (anchor) {
+      result.anchors.push(anchor[1]);
+    }
+  }
+  return result;
 }
 
 function deserializeVitePressFunctions(value) {

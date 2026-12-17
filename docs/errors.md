@@ -121,7 +121,7 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 `{location}: {Prefab path} has no MoldMetadata. Bake the Mold in the Editor.`
 
 - **発生条件**: 置いた Mold の元の Prefab に `MoldMetadata` が付いていないとき。
-- **原因**: Prefab が `PrefabRoot`（既定 `Assets/Project/DIecastMolds`）の外にある、または再生成前。
+- **原因**: Prefab が `PrefabRoot`（既定 `Assets/DIecastMolds`）の外にある、または再生成前。
 - **直し方**: Prefab を `PrefabRoot` の下へ移し、再生成する。
 - **よくある例**: 普通の Prefab を Mold のつもりでシーンに置いた。
 
@@ -791,7 +791,7 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 
 - **発生条件**: `ProjectSettings/SPELs-DIecast.json` の `prefabRoot`、または設定画面で、`Assets` の外・直下だけのパスを指定したとき。
 - **原因**: Mold のフォルダは `Assets/<フォルダ>` の形でなければならない。
-- **直し方**: `Assets/Project/DIecastMolds` のように、`Assets` の下のフォルダを指定する。
+- **直し方**: `Assets/DIecastMolds` のように、`Assets` の下のフォルダを指定する。
 - **よくある例**: `Packages/...` やプロジェクトの外のフォルダを指定した。
 
 ### SPELS0084 {#spels0084}
@@ -818,7 +818,7 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 
 - **発生条件**: 設定ファイル `ProjectSettings/SPELs-DIecast.json` を読めないとき（JSON の壊れなど）。
 - **原因**: ファイルが壊れている、または読み取れない。
-- **直し方**: ファイルの JSON を直す。消すと既定の `Assets/Project/DIecastMolds` に戻る。
+- **直し方**: ファイルの JSON を直す。消すと既定の `Assets/DIecastMolds` に戻る。
 - **よくある例**: マージの競合マーカーが JSON に残っていた。
 
 ### SPELS0087 {#spels0087}
