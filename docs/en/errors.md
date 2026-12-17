@@ -551,7 +551,7 @@ The table that assigns IDs (including the management of retired numbers) is in t
 
 `The Map name is empty.`
 
-- **Conditions**: A Map rental was requested with an empty Map name.
+- **Conditions**: A Map lease was requested with an empty Map name.
 - **Cause**: There is an empty name in the `InputMapRequester`'s Maps.
 - **How to fix**: Put a Map name that exists in the Action asset into Maps (you can choose from a list in the Inspector).
 - **Common example**: An element was added to Maps and no name was chosen.

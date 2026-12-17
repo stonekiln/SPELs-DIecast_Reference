@@ -1,6 +1,6 @@
 ---
 title: Introduction (Background and Design Idea)
-description: The basics of DI and R3 events, how SPELs-DIecast differs from ordinary DI, its design idea (event groups), a diagram of components and the DI container, an HP example, and its strengths.
+description: The basics of DI and R3 events, how SPELs-DIecast differs from ordinary DI, its design idea (EventHub), a diagram of components and the DI container, an HP example, and its strengths.
 ---
 
 # Introduction (Background and Design Idea)
@@ -84,12 +84,12 @@ What you register in SPELs-DIecast is **a set of event channels (`EventPort<T>`)
 
 ## 3. Design Idea and Aims
 
-### What Is an Event Group?
+### What Is an EventHub?
 
-In SPELs-DIecast, **the functionality of each component is extracted as events.** The set of those events becomes the component's **window** to the rest of the project. This site calls such a set an **event group** (`EventHub` in code).
+In SPELs-DIecast, **the functionality of each component is extracted as events.** The set of those events becomes the component's **window** to the rest of the project. This site calls such a set an **EventHub**, after the name used in code.
 
-::: tip An event group is close to the idea of a "contract"
-An event group is close to the idea of a "contract" that is often used in messaging and interface design. It extracts, as types, only the promise of "what can be requested from outside, and what is announced", not the inside (the implementation) of the component. As long as the promise does not change, the inside can be rewritten freely.
+::: tip An EventHub is close to the idea of a "contract"
+An EventHub is close to the idea of a "contract" that is often used in messaging and interface design. It extracts, as types, only the promise of "what can be requested from outside, and what is announced", not the inside (the implementation) of the component. As long as the promise does not change, the inside can be rewritten freely.
 :::
 
 ### Outside Code Acts Only Through Events
@@ -99,17 +99,17 @@ In a project that uses SPELs-DIecast, **almost all methods of a component are `p
 This lets you do two things:
 
 1. **Changing the processing inside a component does not affect the outside.** Only events are visible from outside, so as long as the events stay the same, the inside can be rewritten freely.
-2. **Groups of functionality can be split or merged independently of component types.** If you split one component into two, or merge two into one, and the event group stays the same, other components need no changes.
+2. **Groups of functionality can be split or merged independently of component types.** If you split one component into two, or merge two into one, and the EventHub stays the same, other components need no changes.
 
 ### An Analogy: Order Tickets in a Restaurant
 
 Suppose a waiter instructs the kitchen **directly**: "You there, put that pot on the fire." Every time the division of work in the kitchen changes, the way the waiter gives instructions has to change too.
 
-If the waiter instead hands over an order ticket (a `record`), all the waiter does is "hand over a ticket." Whether the kitchen has one cook or three, and who does what, can change, and **as long as the ticket stays the same, the waiter changes nothing.** The rules for the ticket correspond to the event group.
+If the waiter instead hands over an order ticket (a `record`), all the waiter does is "hand over a ticket." Whether the kitchen has one cook or three, and who does what, can change, and **as long as the ticket stays the same, the waiter changes nothing.** The rules for the ticket correspond to the EventHub.
 
 ### The Form in Code
 
-In code, an event group is a `record` marked `[EventHub]` that bundles related `EventPort<T>`s. For a small component with only one port, a single `EventPort<T>` is enough.
+In code, an EventHub is a `record` marked `[EventHub]` that bundles related `EventPort<T>`s. For a small component with only one port, a single `EventPort<T>` is enough.
 
 ::: info Not every method is `private`
 Methods that SPELs-DIecast calls, such as `Injection` and `Subscribe`, are `public`. They are the fixed entry points through which the framework initializes a component, and other components do not call them.
@@ -119,22 +119,22 @@ Methods that SPELs-DIecast calls, such as `Injection` and `Subscribe`, are `publ
 
 ## 4. Diagrams: Components A and B and the DI Container
 
-Two diagrams show how **component A**, which manages HP, and **component B**, which displays an HP bar, act on each other through the event group inside the DI container.
+Two diagrams show how **component A**, which manages HP, and **component B**, which displays an HP bar, act on each other through the EventHub inside the DI container.
 
 ### Diagram 1: Registration and Injection
 
-The DI container holds one event group. A and B are injected with **the same event group**.
+The DI container holds one EventHub. A and B are injected with **the same EventHub**.
 
 ```mermaid
 flowchart TB
     subgraph Container["DI container (an instance's scope)"]
-        Hub["Event group (EventHub)\n- HP changed (HpChangedEvent)\n- Damage requested (DamageRequestedEvent)"]
+        Hub["EventHub\n- HP changed (HpChangedEvent)\n- Damage requested (DamageRequestedEvent)"]
     end
     A["Component A\n(manages HP)"]
     B["Component B\n(shows the HP bar)"]
 
-    Container -->|"Inject: hand over the same event group"| A
-    Container -->|"Inject: hand over the same event group"| B
+    Container -->|"Inject: hand over the same EventHub"| A
+    Container -->|"Inject: hand over the same EventHub"| B
 ```
 
 ### Diagram 2: Interaction at Runtime
@@ -144,7 +144,7 @@ A and B **do not know each other.** All they know is the event types.
 ```mermaid
 flowchart TB
     A["Component A\n(manages HP)"]
-    Hub["Event group (inside the DI container)"]
+    Hub["EventHub (inside the DI container)"]
     B["Component B\n(shows the HP bar)"]
 
     B -.->|"1. Subscribe first"| Hub
@@ -152,7 +152,7 @@ flowchart TB
     Hub -->|"3. Deliver HpChangedEvent"| B
 ```
 
-A does not call B, and B does not reference A. The only thing connecting the two is the events in the event group.
+A does not call B, and B does not reference A. The only thing connecting the two is the events in the EventHub.
 
 ---
 
@@ -187,7 +187,7 @@ If you change the inside of `Health` (for example, adding a shield and changing 
 
 ### Interacting Through Events
 
-**1. Define the event group** (in one place per scope).
+**1. Define the EventHub** (in one place per scope).
 
 ```csharp
 using DIecast.Events;
@@ -288,16 +288,16 @@ damageRequested.OnNext(new DamageRequestedEvent(10));
 
 ### Splitting the Inside Does Not Change the Outside
 
-Suppose that later you want to split `Health` into two components: "HP management" and "shield-based damage reduction". If both act through `DamageRequestedEvent` and `HpChangedEvent`, **`HpBar` and the attacker need no changes at all.** Merging the two back into one works the same way. This is because the event group, not the component types, decides how functionality is grouped.
+Suppose that later you want to split `Health` into two components: "HP management" and "shield-based damage reduction". If both act through `DamageRequestedEvent` and `HpChangedEvent`, **`HpBar` and the attacker need no changes at all.** Merging the two back into one works the same way. This is because the EventHub, not the component types, decides how functionality is grouped.
 
 ---
 
 ## 6. Strengths of This Design
 
 - **Changes inside do not leak outside.** The effect of a change stays within that component.
-- **Splitting, merging, and replacing functionality is easy.** You can rearrange components freely while keeping the event group, regardless of component types.
+- **Splitting, merging, and replacing functionality is easy.** You can rearrange components freely while keeping the EventHub, regardless of component types.
 - **Components are easy to test on their own.** In a test, you only send events and check the events that come back.
-- **The list of "what it can do" doubles as a specification.** Look at each scope's event group (in the recommended layout, the `Event/` folder under `DependencyConfig`; see [Getting Started](/en/getting-started)) to see what you can ask an object to do and what happens.
+- **The list of "what it can do" doubles as a specification.** Look at each scope's EventHub (in the recommended layout, the `Event/` folder under `DependencyConfig`; see [Getting Started](/en/getting-started)) to see what you can ask an object to do and what happens.
 - **You can observe what is happening in one place.** Subscribe to an event channel, and you can check every action that occurred in that scope.
 - **Everything stays inside each instance.** However many instances of the same Prefab you spawn, events stay inside each instance's scope and do not mix ([Core Concepts](/en/concepts)).
 
@@ -314,4 +314,4 @@ Other advantages and disadvantages are summarized in the [Overview](/en/#merits)
 
 1. **[Getting Started](/en/getting-started)**: install the package and run the minimal sample.
 2. **[Core Concepts](/en/concepts)**: understand instance scopes, Molds, and subscription lifetime.
-3. **[Events & EventHub](/en/events)**: the details of sending and receiving events and of event groups (`[EventHub]`).
+3. **[Events & EventHub](/en/events)**: the details of sending and receiving events and of EventHubs (`[EventHub]`).

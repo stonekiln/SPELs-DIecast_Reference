@@ -68,7 +68,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 | `DIecast.Runtime.InputSystem` | `InputActionBridge` | `static IDisposable Publish<TEvent>(leases, action, port, create)` |
 | `DIecast.Runtime.InputSystem` | `InputMapLeases` | `Find(string)`, `IsActive(string)`, `Acquire(string)`, `AcquireExclusive(string)`, `AddFilter(IInputPressFilter)`, `Subscribe(...)`, `Priority` |
 | `DIecast.Runtime.InputSystem` | `InputMapPriority` | `IReadOnlyList<string> Maps`, `InputActionAsset Reference`, `RankOf(string)`, `Create(params string[])` |
-| `DIecast.Runtime.InputSystem` | `InputSystemHost` / `InputSystemInstaller` / `InputSystemLifetime` / `InputMapRequester` | `InputSystemHost.Leases`, the base scope type, and the Map-lending component |
+| `DIecast.Runtime.InputSystem` | `InputSystemHost` / `InputSystemInstaller` / `InputSystemLifetime` / `InputMapRequester` | `InputSystemHost.Leases`, the base scope type, and the component that requests Map leases |
 | `DIecast.Runtime.InputSystem.UI` | `InputUiGate` / `UiPressFilter` | The gate that blocks pointer presses from going through uGUI |
 
 ### 1.5 `DIecast.Lifetimes`

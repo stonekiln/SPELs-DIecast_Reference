@@ -5,7 +5,7 @@ description: How to choose between sharing, exclusivity, and priority when switc
 
 # Input System Integration
 
-This is an optional integration that bridges Actions of Unity's new Input System (`com.unity.inputsystem`) to an instance scope's `EventPort<T>` and to the usage period lifetime (`UsageLifetime`). All the public types are available with **`using DIecast.Events;`**.
+This is an optional integration that bridges Actions of Unity's new Input System (`com.unity.inputsystem`) to an instance scope's `EventPort<T>` and to the usage lifetime lifetime (`UsageLifetime`). All the public types are available with **`using DIecast.Events;`**.
 
 ::: info Status and what has been verified
 - This feature is **experimental**. It has been checked within the range of the Unity Editor's Play Mode and virtual devices (`InputTestFixture`); device builds and IL2CPP environments are unverified.

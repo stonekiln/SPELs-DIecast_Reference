@@ -115,7 +115,7 @@ namespace MyApp.Notifications
 }
 ```
 
-- **`resolver.Inject<T>(out T value)`**: resolves from its own scope (or a parent scope). When a `PooledFactory` instance is lent out again, `Injection` is run again every time with new arguments and a `LifecycleEventHub` dedicated to that period.
+- **`resolver.Inject<T>(out T value)`**: resolves from its own scope (or a parent scope). When a `PooledFactory` instance is reused again, `Injection` is run again every time with new arguments and a `LifecycleEventHub` dedicated to that period.
 - **`resolver.Injected`**: fires right after `IInjectable.Injection` has finished for every component in the same scope.
 - **`resolver.Fail(Exception)`**: if you call it when the start conditions cannot be met, it aborts the start of use, destroys the instance (`Destroy`) instead of returning it to the pool even if it is a pooled one, and then throws the exception.
 

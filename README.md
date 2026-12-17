@@ -28,14 +28,14 @@
 
 | 日本語 | 英語 | 備考 |
 |---|---|---|
-| 個体 | instance | 物理（Mold の GameObject 階層）と抽象（スコープ）が重なったもの |
+| 個体 | instance（DI・Unity の文書で一般的な語） | 物理（Mold の GameObject 階層）と抽象（スコープ）が重なったもの |
 | 物理 / 抽象 | physical / abstract | |
-| イベント群 | event group（API 名は `EventHub`） | 英語の本文では `EventHub` を使う。日本語の初出は「機能の窓口となるイベントのまとまり」と補足し、「契約」に近い概念と説明する |
-| 使用期間 | usage period（`UsageLifetime`） | |
-| 貸出 / 1 回の貸出 | use / one use | プールの貸出と返却の意味では lend / return も使う |
+| イベント群 | `EventHub` | コードの名前をそのまま使い、英語では「event group」と訳さない（フォルノ決定 2026-12-17）。日本語の初出は「機能の窓口となるイベントのまとまり」と補足し、「契約」に近い概念と説明する |
+| 使用期間 | usage lifetime（`UsageLifetime`） | コードの名前に合わせる |
+| 貸出 / 1 回の貸出 | use / one use | 動作は start / end、プールは reuse / return to the pool。lend は使わない（Input の `InputMapLeases` は lease） |
 | 配置 Mold | placed Mold | |
 | 論理パス | logical path | |
-| 事前生成 | pre-baking | |
+| 事前生成 | pre-baking | コードの `MoldBaker` や「baked」と同じ意味で使う |
 | スコープ | scope | |
 
 ## ローカル開発・ビルド

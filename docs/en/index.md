@@ -13,7 +13,7 @@ description: Overview of SPELs-DIecast (com.stonekiln.spels-diecast 1.1+), a min
 
 ## SPELs-DIecast in 10 Lines
 
-A minimal example that registers a Prefab as a "template that takes typed arguments" (a **Mold**) and lends it out with arguments from a `PooledFactory`.
+A minimal example that registers a Prefab as a "template that takes typed arguments" (a **Mold**) and spawns it with arguments from a `PooledFactory`.
 
 ```csharp
 using System;
@@ -53,7 +53,7 @@ The Mold side needs a scope type that declares the argument type (a `LifetimeObj
 | When you spawn the same Prefab several times, events and state get mixed up between instances | **Scopes (`DIecast.Scopes`)**: each instance has its own independent DI scope (`LifetimeObject`) and can inherit common services from the parent scope. UI moved to another `Canvas` is also tracked for destruction with `LifetimeOwnership.Track`. |
 | Forgetting to call an initialization method after `Instantiate`, or getting an argument type wrong, is not noticed until runtime | **Prefabs (`DIecast.Prefabs`)**: declare 0 to 3 arguments with `[Mold]` and `[MoldArgument]`. Delegate types are checked at compile time; the match between Prefabs and arguments is checked at Rebuild, before Play, and before builds. |
 | Finding and registering the Prefabs you use becomes manual work | **Automatic Mold collection (Editor)**: the Editor collects the Molds placed in scenes and those named with `[Mold("...")]` and serializes them in advance. You just put them in the designated folder, and only the Molds you need go into the build. |
-| State breaks because of `Awake` / `OnEnable` / `Start` ordering dependencies, or subscriptions that were not released on return to the pool | **Events / Lifetimes (`DIecast.Events` / `DIecast.Lifetimes`)**: initialization is aligned across seven synchronous phases, and on reuse only the "usage period of one use (`UsageLifetime`)" and the arguments are swapped while the `GameObject` and the fixed DI container are kept. |
+| State breaks because of `Awake` / `OnEnable` / `Start` ordering dependencies, or subscriptions that were not released on return to the pool | **Events / Lifetimes (`DIecast.Events` / `DIecast.Lifetimes`)**: initialization is aligned across seven synchronous phases, and on reuse only the "usage lifetime of one use (`UsageLifetime`)" and the arguments are swapped while the `GameObject` and the fixed DI container are kept. |
 
 ---
 
@@ -77,7 +77,7 @@ Using VContainer and R3 is not the goal of SPELs-DIecast in itself. **Dependency
 - With **event-driven programming alone**, the whole project shares one event channel, so when you spawn the same Prefab several times, reactions get mixed up between instances.
 - **Combined**, the event channels are registered in each instance's DI scope. Components do not know each other; they know only the event types.
 
-The main thing SPELs-DIecast registers in DI is an event group (a set of events that serves as a component's window): channels that carry many kinds of `record` messages. The idea, diagrams, and an HP and HP-bar example are explained in the **[Introduction (Background and Design Idea)](/en/introduction)**. We recommend reading that first.
+The main thing SPELs-DIecast registers in DI is an EventHub (a set of events that serves as a component's window): channels that carry many kinds of `record` messages. The idea, diagrams, and an HP and HP-bar example are explained in the **[Introduction (Background and Design Idea)](/en/introduction)**. We recommend reading that first.
 
 ### Advantages {#merits}
 
@@ -126,7 +126,7 @@ flowchart TB
 
 ## Reading Order (from Installation to Operation)
 
-1. **[Learn the idea: Introduction](/en/introduction)**: the basics of DI and R3 events, how it differs from ordinary DI, and the design idea (event groups).
+1. **[Learn the idea: Introduction](/en/introduction)**: the basics of DI and R3 events, how it differs from ordinary DI, and the design idea (EventHub).
 2. **[Install: Getting Started](/en/getting-started)**: install through OpenUPM, run the minimal sample, and see the output in the Console.
 3. **[Learn how it works: Core Concepts](/en/concepts)**: how to choose between a `Mold` and a regular Prefab (the ball example), and subscription lifetime.
 4. **Move on to the feature you want to use**:

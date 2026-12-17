@@ -29,7 +29,7 @@ flowchart TB
 | **3** | **`UpdateView` / `ViewBinding`** | Updates UI text and appearance to this use's values while hidden (`IViewUpdatable` or `IViewBindable`). |
 | **4** | **`context.UpdatedView`** | Fires right after every View update has finished (`ViewBinding.Of(..., updated: ...)` is here too). Use it for layout recalculation and the like. |
 | **5** | **`IUsageSubscriber.Subscribe`** | Registers R3 subscriptions with `.AddTo(context.Lifetime)`. When it finishes, running `SpawnRequest` is allowed. |
-| **6** | **`context.Subscribed`** | Fires right after every `IUsageSubscriber` in the scope has finished registering its subscriptions. If you `OnNext` an initial event here, it reaches every registered subscriber without exception (the Map rental of `InputMapRequester` also starts here). |
+| **6** | **`context.Subscribed`** | Fires right after every `IUsageSubscriber` in the scope has finished registering its subscriptions. If you `OnNext` an initial event here, it reaches every registered subscriber without exception (the Map lease of `InputMapRequester` also starts here). |
 | **7** | **Enable display (`SetActive(true)`)** | Shows the tracked `GameObject`s and moves to the in-use state. |
 
 ### When `Awake` / `OnEnable` Run in `1.1.0+`
@@ -39,7 +39,7 @@ From `1.1.0`, a newly created Mold is created inactive, so **the position of `Aw
 | Situation | `Awake` | `OnEnable` | Notes |
 |---|---|---|---|
 | **A newly created Mold (first use)** | **Runs once, in phase 7 (when display is enabled)** | Runs once in phase 7 | It runs after `Injection`, `UpdateView`, and `Subscribe`, so do not put the preparation of dependencies only in `Awake`. |
-| **Lent again from the pool (second use and later)** | **Not run again** | Runs in phase 7 every time | Write anything you want to initialize every time in `Injection` / `UpdateView` / `Subscribe`. |
+| **Reused from the pool (second use and later)** | **Not run again** | Runs in phase 7 every time | Write anything you want to initialize every time in `Injection` / `UpdateView` / `Subscribe`. |
 | **`Fail` or an exception during the start** | **Not called** (`OnDestroy` is not called either) | Not called | It is `Destroy`ed instead of being returned to the pool, even if it is a pooled one. |
 
 ---
@@ -61,7 +61,7 @@ When you finish an instance, do not call `Object.Destroy()` directly. Send a req
 
 ::: warning Notes on delayed processing (timers and async) and pool reuse
 - For processing that fires late after the return, always cancel it with `context.Lifetime.Token`, or capture the `LifecycleEventHub` from the start of use into a local variable and use that.
-- If you read a mutable field (`this.lifecycleHub`) from inside a delayed callback, you may send an `EndRequest` by mistake to the new Hub after the instance is lent out again.
+- If you read a mutable field (`this.lifecycleHub`) from inside a delayed callback, you may send an `EndRequest` by mistake to the new Hub after the instance is reused again.
 :::
 
 ---
@@ -72,7 +72,7 @@ As long as `PooledFactory<TDelegate>` has a waiting instance, **on the second an
 
 ### How Children Are Handled When the Parent Instance Is Pooled
 
-| How the child is created | When the parent returns to the pool with `EndRequest` | When the parent is lent out again next time |
+| How the child is created | When the parent returns to the pool with `EndRequest` | When the parent is reused next time |
 |---|---|---|
 | The child is created with **`PooledFactory<...>`** | The child also ends at the start of the parent's end, and **the child is returned to the child-only pool the parent holds** | The child does not come back automatically. The parent calls `Spawn` again (reused from the child pool) |
 | The child is created with **`Factory<...>`** | The child also ends at the start of the parent's end, and **the child is `Destroy`ed** | The parent calls `Spawn` again and creates a new one |
@@ -83,7 +83,7 @@ Note: if an exception occurs while cleaning up a child at the parent's end, the 
 
 ## 4. One Working Set: A Component Ready for Pool Reuse
 
-This is a complete example of `Assets/DIecastMolds/UI/StatusBadge.prefab` (choose `StatusBadgeLifetime` in `MoldMetadata`, and place `StatusBadgeComponent` and a `Button` as children) and the `StatusBadgeSpawner` that lends it out.
+This is a complete example of `Assets/DIecastMolds/UI/StatusBadge.prefab` (choose `StatusBadgeLifetime` in `MoldMetadata`, and place `StatusBadgeComponent` and a `Button` as children) and the `StatusBadgeSpawner` that spawns it.
 
 ```csharp
 // StatusBadgeTypes.cs

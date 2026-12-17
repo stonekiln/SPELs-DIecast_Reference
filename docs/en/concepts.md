@@ -24,7 +24,7 @@ One instance is a pair of the following two parts.
 | Layer | What it is | What it holds |
 |---|---|---|
 | **Physical** | The `GameObject` hierarchy created from the Mold | The appearance and the `MonoBehaviour` components |
-| **Abstract** | The scope (`LifetimeObject`) | The instance's own DI container, `EventPort`s, and usage period |
+| **Abstract** | The scope (`LifetimeObject`) | The instance's own DI container, `EventPort`s, and usage lifetime |
 
 A physical hierarchy alone, or a scope alone, is not called an instance. Only when the two overlap do they become one instance.
 
@@ -32,7 +32,7 @@ A physical hierarchy alone, or a scope alone, is not called an instance. Only wh
 flowchart TB
     subgraph Individual["One instance (created from a Mold)"]
         direction TB
-        Abstract["Abstract: scope (LifetimeObject)\nDI container, EventPorts, usage period"]
+        Abstract["Abstract: scope (LifetimeObject)\nDI container, EventPorts, usage lifetime"]
         Physical["Physical: the Mold's GameObject hierarchy\nappearance, MonoBehaviour components"]
         Abstract <-->|"overlap to form one instance"| Physical
     end
@@ -190,11 +190,11 @@ When you place a `Mold` directly in a scene, its arguments are entered in the In
 
 ## 3. Subscription Lifetime: Just Remember `AddTo(context.Lifetime)`
 
-An instance's scope (`LifetimeObject`) holds the DI container and the list of the instance's components. You can tie the lifetime of a subscription (R3's `Subscribe`) to the instance's usage period **just by adding `.AddTo(context.Lifetime)` inside the `Subscribe` method**.
+An instance's scope (`LifetimeObject`) holds the DI container and the list of the instance's components. You can tie the lifetime of a subscription (R3's `Subscribe`) to the instance's usage lifetime **just by adding `.AddTo(context.Lifetime)` inside the `Subscribe` method**.
 
 - A subscription is active only while the instance is in use (active).
 - When the instance ends and is hidden (returns to the pool), every subscription registered with `AddTo` is released automatically.
-- When the instance is reused from the pool, `Subscribe` is called again as the subscription for the new usage period.
+- When the instance is reused from the pool, `Subscribe` is called again as the subscription for the new usage lifetime.
 
 ```csharp
 public void Subscribe(SubscriptionContext context)
@@ -207,7 +207,7 @@ public void Subscribe(SubscriptionContext context)
 
 An instance made with `PooledFactory` returns to the pool when it is finished and is reused by the next `Spawn`. During this, several features work together. Looking at all of the interaction at once is complicated, so it is explained in pairs of closely related features.
 
-#### 1. Spawner and Instance: Lending and Returning
+#### 1. Spawner and Instance: Spawning and Returning
 
 The instance itself (the `GameObject` and the DI container) stays in the pool and is reused.
 
@@ -224,35 +224,35 @@ sequenceDiagram
     Note over Unit: Reused as it is, not recreated
 ```
 
-#### 2. Instance and Usage Period: The Instance Stays the Same and Only the Usage Period Is Swapped
+#### 2. Instance and Usage Lifetime: The Instance Stays the Same and Only the Usage Lifetime Is Swapped
 
-The "usage period" is the period of one use, from `Spawn` to the end. The lifetime of subscriptions is tied to this usage period (`context.Lifetime`).
+The "usage lifetime" is the period of one use, from `Spawn` to the end. The lifetime of subscriptions is tied to this usage lifetime (`context.Lifetime`).
 
 ```mermaid
 sequenceDiagram
     participant Unit as Instance (not recreated)
-    participant Period as Usage period (context.Lifetime)
+    participant Period as Usage lifetime (context.Lifetime)
 
-    Unit->>Period: 1st use: create usage period 1
-    Note over Period: Subscriptions are active only during usage period 1
-    Unit->>Period: End: dispose usage period 1
-    Unit->>Period: 2nd use: create usage period 2 as a separate one
+    Unit->>Period: 1st use: create usage lifetime 1
+    Note over Period: Subscriptions are active only during usage lifetime 1
+    Unit->>Period: End: dispose usage lifetime 1
+    Unit->>Period: 2nd use: create usage lifetime 2 as a separate one
     Note over Period: No subscriptions from the previous use remain
 ```
 
-#### 3. Component and Usage Period: Registering and Releasing Subscriptions Together
+#### 3. Component and Usage Lifetime: Registering and Releasing Subscriptions Together
 
-Subscriptions registered with `AddTo(context.Lifetime)` are released together when the usage period is disposed.
+Subscriptions registered with `AddTo(context.Lifetime)` are released together when the usage lifetime is disposed.
 
 ```mermaid
 sequenceDiagram
     participant Part as Component (MonoBehaviour)
-    participant Period as Usage period
+    participant Period as Usage lifetime
 
     Part->>Period: Register a subscription with AddTo inside Subscribe
     Note over Part,Period: While in use, events reach the component
     Period->>Part: At the end, release the registered subscriptions in registration order
-    Note over Part,Period: On the next use, register again with the new usage period
+    Note over Part,Period: On the next use, register again with the new usage lifetime
 ```
 
 #### 4. Spawner and Component: New Arguments Are Injected on Every Use
@@ -275,7 +275,7 @@ sequenceDiagram
 When you request an end (`hub.End.OnNext(new EndRequest())`), things proceed in this order:
 
 1. End the child instances first.
-2. Dispose the usage period and release the subscriptions registered with `AddTo`.
+2. Dispose the usage lifetime and release the subscriptions registered with `AddTo`.
 3. Call `Release()` in reverse order of registration.
 4. Hide the instance.
 5. Close that use's `LifecycleEventHub` and clear the references to the arguments.
