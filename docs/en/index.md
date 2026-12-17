@@ -23,6 +23,7 @@ The complete technical reference for **SPELs-DIecast `1.1+`** is currently maint
 ## Japanese Reference (`1.1+`)
 
 - **[Overview](/)** — Quick code example, problem-solution guide, and architecture overview
+- **[Introduction（はじめに）](/introduction)** — Background on DI and R3 events, and the design idea: event groups (`EventHub`) as the only way components act on each other
 - **[Getting Started](/getting-started)** — OpenUPM (`1.1+`) / Git URL installation, setup checks, and minimal sample
 - **[Core Concepts](/concepts)** — Entity scopes, `Mold` vs regular Prefab, `LifetimeObject` vs `UsageLifetime`
 - **[Scopes & Ownership](/scopes)** — `Install` / `Register`, `LifetimeOwnership.Track`

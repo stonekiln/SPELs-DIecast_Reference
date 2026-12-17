@@ -78,6 +78,7 @@ async function main() {
   // 1. Verify required output artifacts
   const requiredOutputs = [
     'index.html',
+    'introduction.html',
     'getting-started.html',
     'concepts.html',
     'scopes.html',

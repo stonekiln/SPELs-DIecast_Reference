@@ -98,32 +98,13 @@ Mold 側には、引数の型を宣言するスコープ型（`[MoldArgument(typ
 
 SPELs-DIecast は、VContainer と R3 を使うこと自体が目的ではありません。**依存性注入とイベント駆動は、それぞれ単独だと弱点があり、組み合わせると互いの弱点を補う**ので、その相乗効果を Unity で使いやすくするための枠組みです。
 
-| | 単独のときの弱点 | 組み合わせると |
-|---|---|---|
-| **依存性注入だけ** | 部品が、必要な相手の参照を注入されて直接呼び合う。相互作用が増えるほど、参照の網が複雑になる。 | 部品は相手を直接呼ばず、**イベントの出し入れだけ**を注入される。相手を知らなくてよい。 |
-| **イベント駆動だけ** | 全体で 1 つのイベントの通り道（`static` の `Subject` など）を使うと、同じ Prefab を複数出したときに個体同士で反応が混ざる。購読の解除漏れも起きやすい。 | イベントの通り道が、**個体ごとの DI スコープに登録される**。個体の中だけでイベントが流れ、個体が終わると購読も自動で解除される。 |
+- **依存性注入だけ**だと、部品どうしが相手の参照を持って直接呼び合い、相互作用が増えるほど参照の網が複雑になります。
+- **イベント駆動だけ**だと、全体で 1 つのイベントの通り道を使うため、同じ Prefab を複数出したときに個体どうしで反応が混ざります。
+- **組み合わせる**と、イベントの通り道が個体ごとの DI スコープに登録されます。部品は相手を知らず、イベントの型だけを知ります。
 
-たとえば、敵が 10 体いるゲームを考えます。各敵は「HP を持つ部品」「HP バーを表示する部品」「効果音を鳴らす部品」「スコアを加算する部品」を持ちます。
+SPELs-DIecast で DI に登録する主役は、さまざまな `record` をメッセージとして送るイベント群（機能の窓口となるイベントのまとまり）です。考え方、図、HP と HP バーの例は **[はじめに（事前知識と設計思想）](/introduction)** で説明しています。先にそちらを読むことをおすすめします。
 
-```csharp
-// 敵 1 体のスコープに登録するイベント（Install の中で builder.RegisterEvent<DamagedEvent>() する）
-public sealed record DamagedEvent(int Amount) : EventObject;
-
-// 攻撃を受けたとき: イベントを送るだけ。HP バーや効果音の存在を知らない
-void OnHit(int damage) => damaged.OnNext(new DamagedEvent(damage));
-
-// HP バーの部品: 受け取って表示を更新する
-damaged.Subscribe(e => hpBar.Decrease(e.Amount)).AddTo(context.Lifetime);
-
-// 効果音の部品: 同じイベントを購読するだけ
-damaged.Subscribe(_ => hitSound.Play()).AddTo(context.Lifetime);
-```
-
-- ある敵のダメージは、**その敵の HP バーと効果音にだけ**届きます。ほかの 9 体は反応しません。
-- 「ダメージを受けたら画面を揺らす」を足すときは、購読する部品を 1 つ増やすだけです。攻撃を受ける側のコードは変わりません。
-- 敵が倒されて終了すると、`AddTo` で登録した購読がすべて解除されます。プールで再利用されても、前の貸出の購読は残りません。
-
-### 利点
+### 利点 {#merits}
 
 1. **イベントが個体ごとに閉じる。** 同じ Prefab を何個出しても、個体同士で反応が混ざりません。
 2. **部品同士が疎結合になる。** 部品はイベントの型だけを知っていればよく、購読する部品の追加・差し替えが、送る側のコードを変えずにできます。
@@ -134,7 +115,7 @@ damaged.Subscribe(_ => hitSound.Play()).AddTo(context.Lifetime);
 7. **親の共通サービスやイベントを子が使える。** 個体は階層になっていて、親のスコープに登録したものを、子が注入されて使えます。
 8. **失敗の理由を探しやすい。** 例外と Console の警告には ID（`SPELS0007` など）が付き、[Error Reference](/errors) に原因と直し方があります。
 
-### 不利な点
+### 不利な点 {#demerits}
 
 1. **覚えることが増える。** DI（VContainer）とイベント（R3）の基本に加えて、スコープ型・Mold・Factory・段階的なライフサイクルを学ぶ必要があります。
 2. **決まった書き方が必要になる。** 部品が少ない小さなオブジェクトでは、スコープ型や Installer を書く手間のほうが大きくなります。
@@ -170,16 +151,17 @@ flowchart TB
 
 ## 読む順番（導入から運用まで）
 
-1. **[導入する — Getting Started](/getting-started)**: OpenUPM で導入し、最小サンプルを動かして Console に出力する。
-2. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の使い分け（ボールの例）と、購読の寿命を押さえる。
-3. **使いたい機能へ進む**:
+1. **[考え方を知る — はじめに](/introduction)**: DI と R3 のイベントの基本、通常の DI との違い、設計思想（イベント群）を押さえる。
+2. **[導入する — Getting Started](/getting-started)**: OpenUPM で導入し、最小サンプルを動かして Console に出力する。
+3. **[仕組みを知る — Core Concepts](/concepts)**: `Mold` と通常 Prefab の使い分け（ボールの例）と、購読の寿命を押さえる。
+4. **使いたい機能へ進む**:
    - **[Scopes & Ownership](/scopes)** — `Install` / `Register` の書き方、別 `Canvas` UI の追跡
    - **[Prefabs, Molds & Preview](/prefabs-and-molds)** — `Factory` / `PooledFactory` / シーン配置の選び方、`ViewBinding` プレビュー
    - **[Events & EventHub](/events)** — 単方向 `EventPort`・要求応答 `EventExchanger`・`[EventHub]`
    - **[Lifetimes & Pooling](/lifetimes-and-pooling)** — 7 段階同期開始・`1.1.0+` の `Awake` 位置・返却と親子プール契約
    - **[Input System Integration](/input-system)** — Action Map の共有／排他／優先順位と UI ゲート（任意連携・実験的）
-4. **[エラーを直す — Diagnostics & Guards](/diagnostics)** / **[Error Reference（エラー解説）](/errors)**: Play 停止・ビルド中断・配置時エラーの症状別対処と、`1.1.2+` 例外 ID（`SPELS0001`〜）の逆引き。
-5. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`1.0.0` 以降の版ごとの変更要点。`0.x` から更新する場合は [Legacy](/legacy) を見ます。
+5. **[エラーを直す — Diagnostics & Guards](/diagnostics)** / **[Error Reference（エラー解説）](/errors)**: Play 停止・ビルド中断・配置時エラーの症状別対処と、`1.1.2+` 例外 ID（`SPELS0001`〜）の逆引き。
+6. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`1.0.0` 以降の版ごとの変更要点。`0.x` から更新する場合は [Legacy](/legacy) を見ます。
 
 ::: tip 独自の `.asmdef` を使う場合
 `Assembly-CSharp` からは追加設定なしで利用できます。独自の `.asmdef` から参照する場合は、Assembly Definition References に `DIecast.Runtime`（Input System 連携を使う場合は `DIecast.Runtime.InputSystem` / `DIecast.Runtime.InputSystem.UI`）を追加してください。
@@ -201,6 +183,8 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started
 ================================================================================
 
 # Getting Started（導入手順と最小サンプル）
+
+DI やイベントが初めての場合は、先に **[はじめに（事前知識と設計思想）](/introduction)** を読むと、このページの内容が理解しやすくなります。
 
 このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.1+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
 

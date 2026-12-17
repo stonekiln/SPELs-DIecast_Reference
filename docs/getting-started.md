@@ -5,6 +5,8 @@ description: Unity 6 (6000.3+) への OpenUPM 導入（1.1+）、Git URL 代替�
 
 # Getting Started（導入手順と最小サンプル）
 
+DI やイベントが初めての場合は、先に **[はじめに（事前知識と設計思想）](/introduction)** を読むと、このページの内容が理解しやすくなります。
+
 このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.1+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
 
 ---

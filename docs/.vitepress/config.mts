@@ -151,6 +151,7 @@ export default defineConfig({
       themeConfig: {
         nav: [
           { text: '概要', link: '/' },
+          { text: 'はじめに', link: '/introduction' },
           { text: '導入', link: '/getting-started' },
           { text: '概念', link: '/concepts' },
           {
@@ -178,6 +179,7 @@ export default defineConfig({
             text: 'はじめに',
             items: [
               { text: 'Overview（全体像）', link: '/' },
+              { text: 'はじめに（事前知識と設計思想）', link: '/introduction' },
               { text: 'Getting Started（導入手順）', link: '/getting-started' },
               { text: 'Core Concepts（中核概念）', link: '/concepts' },
             ],
@@ -243,6 +245,7 @@ export default defineConfig({
             text: 'Japanese Reference (1.1+)',
             items: [
               { text: 'Overview', link: '/' },
+              { text: 'Introduction（はじめに）', link: '/introduction' },
               { text: 'Getting Started', link: '/getting-started' },
               { text: 'Core Concepts', link: '/concepts' },
               { text: 'Scopes & Ownership', link: '/scopes' },
