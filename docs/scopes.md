@@ -48,7 +48,6 @@ namespace MyApp.Notifications
 
         protected override void Register(ComponentRegister register)
         {
-            // Editor で事前保存済みの部品配列から引く（実行時の GetComponentsInChildren なし）
             register.ComponentInChild<ToastPresenter>();
             register.ComponentInChild<ToastView>();
         }

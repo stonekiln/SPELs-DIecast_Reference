@@ -5,7 +5,7 @@ description: English portal for SPELs-DIecast (com.stonekiln.spels-diecast 1.1+)
 
 # SPELs-DIecast Reference (English)
 
-**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.1+`, MIT License) is a Unity 6 (`6000.3+`) framework built on **VContainer (`1.18.0`)** and **R3 (`1.3.1`)**. It integrates four pillars—**S**copes, **P**refabs, **E**vents, and **L**ifetimes—with Editor pre-baking, static play/build validation, and no per-instance runtime hierarchy rescanning.
+**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.1+`, MIT License) is a Unity 6 (`6000.3+`) framework built on **VContainer (`1.18.0`)** and **R3 (`1.3.1`)**. It integrates four pillars—**S**copes, **P**refabs, **E**vents, and **L**ifetimes—with automatic Mold collection in the Editor and static play/build validation.
 
 ::: info English Translation In Progress
 The complete technical reference for **SPELs-DIecast `1.1+`** is currently maintained in **Japanese** (`/`). Full English translations are planned for a future phase. Use the language switcher in the top bar or the links below to browse the Japanese guides.

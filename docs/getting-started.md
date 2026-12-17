@@ -111,19 +111,46 @@ https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spel
 
 ## 3. 最小サンプル（`Samples~/Basic`）を動かす
 
-まずは 5 ステップで動作確認できます。
+### 推奨するフォルダ構成：依存性の一覧を 1 か所にまとめる
 
-1. **Package Manager** で **SPELs-DIecast > Samples > Basic > Import** を実行します。
-2. `Assets/DIecastMolds` 配下に `Samples/Hello.prefab` を作成し、ルートの `MoldMetadata` のスコープ型で `HelloLifetime` を選び、子に `HelloReceiver` と `HelloTrigger` を付けます。
-3. シーンの適当なオブジェクトに `HelloSpawner` を付けます。
-4. **SPELs-DIecast > Rebuild open scenes** を実行してシーンを保存します（Play 開始時にも自動実行されます）。
-5. Play モードを開始し、Console に `Hello, SPELs-DIecast!` が出力されれば動作完了です。
+SPELs-DIecast では、**「どのスコープに、どのイベントとサービスがあるか」が一目で分かるフォルダ**を 1 つ作り、そこにスコープ型・イベント・Installer をまとめる構成を推奨します。ここでは、このフォルダを仮に `DependencyConfig` と呼びます（名前は自由です）。
 
-以下はインポートされる 4 ファイルの中身と役割の解説です。
+```text
+Assets/
+├─ DIecastMolds/                    Mold の Prefab（Mold 配置フォルダ。既定の場所）
+│   └─ Samples/
+│       └─ Hello.prefab
+└─ Scripts/
+    ├─ DependencyConfig/            依存性の一覧（スコープごとにフォルダを分ける）
+    │   └─ Hello/                   Hello スコープ
+    │       ├─ HelloLifetime.cs     スコープ型（Mold に設定する LifetimeObject 派生クラス）
+    │       └─ Event/
+    │           └─ HelloEvents.cs   イベントの record と、それを登録する Installer
+    └─ Game/                        ゲームの部品（MonoBehaviour）
+        ├─ HelloGreeter.cs          スコープ内の部品
+        └─ HelloSpawner.cs          Mold を生成する Spawner
+```
 
-### ① イベントと DI インストーラの定義（`HelloEvents.cs`）
+- **`DependencyConfig/<スコープ名>/`**: そのスコープの「依存の一覧」です。スコープ型を開けば何を登録しているかが分かり、`Event/` を見れば、そのスコープで流れるイベントが分かります。
+- **`Game/`**: イベントを送ったり、購読したりする部品です。どのイベントを使えるかは、`DependencyConfig` を見れば分かります。
+- スコープの種類が増えたら、`DependencyConfig/Enemy/`、`DependencyConfig/Hud/` のように、スコープごとにフォルダを足します。
 
-すべてのイベントは `EventObject` を継承する不変 `record` として定義し、`IContainerBuilder.RegisterEvent<TEvent>()` でスコープに登録します。
+以降の説明は、この構成に沿って進めます。
+
+### 動かす手順
+
+1. **Package Manager** で **SPELs-DIecast > Samples > Basic > Import** を実行します。4 つのスクリプトが入ります。
+2. 上の構成に合わせて、`HelloEvents.cs` と `HelloLifetime.cs` を `DependencyConfig/Hello/` 側へ移動します（Unity の Project ウィンドウでドラッグすれば `.meta` も一緒に動きます）。
+3. `Assets/DIecastMolds/Samples/Hello.prefab` を作成します。ルートの `MoldMetadata` の **Scope type** で `HelloLifetime` を選び、子の空の `GameObject` に `HelloGreeter` を付けます。
+4. シーンの適当なオブジェクトに `HelloSpawner` を付けます。
+5. **SPELs-DIecast > Rebuild open scenes** を実行して、シーンを保存します（Play を開始したときにも自動で実行されます）。
+6. Play モードを開始し、Console に `Hello, SPELs-DIecast` が出力されれば完了です。
+
+以下は、4 つのファイルの中身と役割です。
+
+### ① イベントと Installer（`DependencyConfig/Hello/Event/HelloEvents.cs`）
+
+すべてのイベントは、`EventObject` を継承する不変の `record` として定義します。`IContainerBuilder.RegisterEvent<TEvent>()` で、スコープにイベントの通り道（`EventPort<T>`）を登録します。
 
 ```csharp
 using DIecast.Events;
@@ -132,7 +159,7 @@ using VContainer.Unity;
 
 namespace DIecast.Samples.Basic
 {
-    /// <summary>あいさつを知らせるイベントメッセージ。すべてのイベントは EventObject を継承する record にする。</summary>
+    /// <summary>あいさつを知らせるイベント。すべてのイベントは EventObject を継承する record にする。</summary>
     public record GreetEvent(string Message) : EventObject;
 
     /// <summary>Hello スコープで使うイベントを DI に登録する。</summary>
@@ -146,9 +173,9 @@ namespace DIecast.Samples.Basic
 }
 ```
 
-### ② Mold のスコープ型の定義（`HelloLifetime.cs`）
+### ② スコープ型（`DependencyConfig/Hello/HelloLifetime.cs`）
 
-`LifetimeObject` を継承して個体の DI スコープを定義します。生成時に外部から受け取る引数の型は `[MoldArgument(typeof(T))]` で宣言します。
+`LifetimeObject` を継承して、個体のスコープを定義します。生成時に外から受け取る引数の型は、`[MoldArgument(typeof(T))]` で宣言します。`Install` で Installer を、`Register` でスコープ内の部品を登録します。**このファイルを開けば、スコープの中身が一覧できます。**
 
 ```csharp
 using DIecast.Prefabs;
@@ -172,9 +199,9 @@ namespace DIecast.Samples.Basic
 }
 ```
 
-### ③ スコープ内部品での注入とイベント購読（`HelloGreeter.cs`）
+### ③ スコープ内の部品：注入とイベント購読（`Game/HelloGreeter.cs`）
 
-スコープ内の `MonoBehaviour` は `ISubscriberComponent` などのライフサイクルインターフェースを実装し、`Injection` で依存と生成時引数を受け取り、`Subscribe` で購読を `context.Lifetime`（`UsageLifetime`）に紐づけます。
+スコープ内の `MonoBehaviour` は `ISubscriberComponent` を実装します。`Injection` で依存と生成時の引数を受け取り、`Subscribe` でイベントの購読を `context.Lifetime` に登録します。
 
 ```csharp
 using DIecast.Events;
@@ -200,16 +227,29 @@ namespace DIecast.Samples.Basic
 
         public void Subscribe(SubscriptionContext context)
         {
+            // 購読は AddTo(context.Lifetime) で登録する。個体が終了すると自動で解除される
             greetEvents.Subscribe(greet => Debug.Log(greet.Message)).AddTo(context.Lifetime);
-            greetEvents.OnNext(new GreetEvent("Hello, " + greeting.Name));
+
+            // 最初のイベントは、全部品の購読が終わったあとで送る
+            context.Subscribed.Subscribe(() => greetEvents.OnNext(new GreetEvent("Hello, " + greeting.Name)));
         }
     }
 }
 ```
 
-### ④ Spawner と `Factory` による生成（`HelloSpawner.cs`）
+::: warning `Subscribe` の中で `OnNext` を送らない
+`Subscribe` メソッドは、スコープ内の部品が順番に呼ばれている途中です。ここで `OnNext` を送ると、**まだ購読を登録していない部品にはイベントが届きません**（部品の呼ばれる順序に結果が左右されます）。最初のイベントは、次のいずれかで送ってください。
 
-生成元の `MonoBehaviour` に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory<TDelegate>`（プール再利用する場合は `PooledFactory<TDelegate>`）を `SpawnConfigure` でバインドします。
+- **`context.Subscribed.Subscribe(...)`（推奨）**: 全部品の購読の登録が終わった直後に呼ばれます。上のコードの形です。プールで再利用された貸出ごとに呼ばれます。
+- **`OnEnable`**: 表示が有効になるときに呼ばれます。貸出のたびに呼ばれます。
+- **`Start`**: 最初の表示のときに 1 回だけ呼ばれます。プールで再利用された 2 回目以降の貸出では呼ばれません。
+
+※ `1.1.3` までに同梱されているサンプルの `HelloGreeter.cs` は、簡略化のため `Subscribe` の中で `OnNext` を送っています。1 つの部品だけなら動作しますが、この推奨の形に直してください。
+:::
+
+### ④ Spawner と `Factory` による生成（`Game/HelloSpawner.cs`）
+
+生成する側の `MonoBehaviour` に `ILifetimeSpawner` を実装し、`[Mold("論理パス")]` を付けた `Factory<TDelegate>` を、`SpawnConfigure` で登録します（プールして再利用する場合は `PooledFactory<TDelegate>`）。
 
 ```csharp
 using System;
@@ -220,7 +260,7 @@ namespace DIecast.Samples.Basic
 {
     public class HelloSpawner : MonoBehaviour, ILifetimeSpawner
     {
-        // 論理パスは Mold 配置フォルダ（既定: Assets/DIecastMolds）からの拡張子なし相対パス
+        // 論理パスは、Mold 配置フォルダ（既定: Assets/DIecastMolds）からの、拡張子なしの相対パス
         [Mold("Samples/Hello")]
         Factory<Action<Greeting>> hello;
 
@@ -237,13 +277,9 @@ namespace DIecast.Samples.Basic
 }
 ```
 
-### Prefab とシーンのセットアップ手順
+### Prefab のルートに付く `MoldMetadata` について
 
-1. Mold 配置フォルダ（既定: `Assets/DIecastMolds`）配下に `Samples/Hello.prefab` を作成します（フルパス: `Assets/DIecastMolds/Samples/Hello.prefab`）。
-2. `Hello.prefab` の子に空の `GameObject` を作成し、`HelloGreeter` コンポーネントをアタッチして保存します。
-3. Prefab インポート時の自動処理（または **SPELs-DIecast > Rebuild open scenes**）により、`Hello.prefab` のルートに `MoldMetadata` が自動付与されます。`Hello.prefab` のルートを選択し、`MoldMetadata` の **Scope type**（スコープ型）プルダウンから `HelloLifetime` を選択して保存します。
-4. シーンを作成して保存し、シーン内の空の `GameObject` に `HelloSpawner` をアタッチしてシーンを保存します。
-5. **Play** ボタンを押すと、再生直前にシーンのカタログ生成と静的検証が自動実行され、Console に `Hello, SPELs-DIecast` と出力されます。
+`Hello.prefab` のルートには、Prefab のインポート時（または **Rebuild open scenes** の実行時）に `MoldMetadata` が自動で付きます。**Scope type** のプルダウンで `HelloLifetime` を選んで保存してください。
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Diagnostics & Guards（事前生成・静的検査・エラー対処）
-description: 症状別のエラー対処、PlacedMoldChecker（配置時検査）、Prefab内Mold入れ子禁止、Play/Buildガード、エラーメッセージ逆引き一覧。
+description: 症状別のエラー対処、配置時検査、Prefab内Mold入れ子禁止、Play/Buildガード、エラーメッセージ逆引き一覧。
 ---
 
 # Diagnostics & Guards（事前生成・静的検査・エラー対処）
