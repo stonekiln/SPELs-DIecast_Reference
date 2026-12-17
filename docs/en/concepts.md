@@ -171,6 +171,28 @@ public sealed class BallSpawner : MonoBehaviour, ILifetimeSpawner
 
 To add a kind of ball, you only add one more set of `BallSpec` values. To change the structure of the ball (adding a component, for example), you fix just one `Ball.prefab`, and the change applies to every kind. Each spawned ball has its own independent DI scope and event channels, so balls do not mix up each other's state.
 
+::: tip Once you are comfortable: we recommend making the parameters a ScriptableObject
+Here, to keep the mechanism easy to follow, the parameters are a `[Serializable]` `struct` (`BallSpec`) entered directly in the Spawner's Inspector. Once you are comfortable, we recommend making the parameters a **`ScriptableObject`** (an asset) and passing a reference to it to `Spawn`.
+
+- You can make one asset per kind of ball, such as "Basketball" and "Soccer ball", so you can tune the numbers in the Inspector without touching code.
+- The same values can be referenced from several places, and it can be used as-is for the arguments (Inspector input) of a placed Mold.
+- What is passed is a reference to a shared asset, so do not modify it at run time; treat it as read-only.
+
+```csharp
+using UnityEngine;
+
+[CreateAssetMenu(menuName = "Sports/Ball Spec")]
+public sealed class BallSpecAsset : ScriptableObject
+{
+    public Texture2D Texture;
+    public float Bounciness;
+    public float Mass;
+}
+```
+
+Just replace the argument type with `BallSpecAsset`, as in `[MoldArgument(typeof(BallSpecAsset))]` and `PooledFactory<Action<BallSpecAsset>>`; everything else stays the same.
+:::
+
 ### Choosing Between a Mold and a Regular Prefab
 
 A Prefab placed in the Mold folder (default `Assets/DIecastMolds`) gets a `MoldMetadata` on its root and holds the scope type, the argument types (0 to 3 `[MoldArgument]`s), and the list of components. The `Ball.prefab` above is one. On the other hand, "a group of visuals that needs no arguments or DI scope of its own," such as a ball's round shadow or a decoration, can stay a regular Prefab.

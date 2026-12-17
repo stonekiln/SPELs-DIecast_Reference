@@ -171,6 +171,28 @@ public sealed class BallSpawner : MonoBehaviour, ILifetimeSpawner
 
 ボールの種類を増やすときは、`BallSpec` の値を 1 組増やすだけです。ボールの構造（部品の追加など）を変えるときは、`Ball.prefab` を 1 つ直せば、すべての種類に反映されます。生成された 1 個ずつのボールは、それぞれ独立した DI スコープとイベントの通り道を持つので、ボール同士で状態が混ざりません。
 
+::: tip 慣れてきたら：パラメーターは ScriptableObject にするのがおすすめです
+ここでは仕組みを追いやすくするため、パラメーターを `[Serializable]` な `struct`（`BallSpec`）にして、Spawner の Inspector に直接入力しています。慣れてきたら、パラメーターを **`ScriptableObject`**（アセット）にして、`Spawn` にはその参照を渡す形をおすすめします。
+
+- ボールの種類ごとに「バスケットボール」「サッカーボール」といったアセットを作れるので、数値の調整を Inspector で、コードを触らずに行えます。
+- 同じ値を複数の場所から参照でき、置いた Mold の引数（Inspector 入力）にもそのまま使えます。
+- 渡されるのは共有アセットの参照なので、実行中に書き換えず、読み取り専用として使ってください。
+
+```csharp
+using UnityEngine;
+
+[CreateAssetMenu(menuName = "Sports/Ball Spec")]
+public sealed class BallSpecAsset : ScriptableObject
+{
+    public Texture2D Texture;
+    public float Bounciness;
+    public float Mass;
+}
+```
+
+`[MoldArgument(typeof(BallSpecAsset))]` と `PooledFactory<Action<BallSpecAsset>>` のように、引数の型を `BallSpecAsset` に置き換えるだけで、ほかの仕組みは同じです。
+:::
+
 ### Mold と通常 Prefab の使い分け
 
 `Mold` 配置フォルダ（既定 `Assets/DIecastMolds`）に置いた Prefab は、ルートに `MoldMetadata` が付き、スコープ型・引数の型（`[MoldArgument]` 0〜3個）・部品の一覧を保持します。上の `Ball.prefab` がこれにあたります。一方、ボールの影の丸や装飾のような「自分だけの引数や DI スコープが要らない見た目のまとまり」は、通常の Prefab のままで構いません。
