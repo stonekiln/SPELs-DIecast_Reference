@@ -1,11 +1,11 @@
 ---
 title: Public API & Migration（公開API一覧・計測マーカー・移行ガイド）
-description: SPELs-DIecast 1.1+ の公開 API 一覧、Profiler マーカー（1.0.1+）、SemVer・バージョン移行ガイド。
+description: SPELs-DIecast 1.1+ の公開 API 一覧、Profiler マーカー（1.0.1+）、SemVer・1.0.0 以降の版ごとの変更と確認事項。
 ---
 
 # Public API & Migration（公開API・計測・移行）
 
-このページでは、利用者がコード上で直接扱う **公開 API 一覧（`1.1+`）**、**Profiler マーカー（`1.0.1+`）**、および **移行・挙動確認が必要なバージョンの要点** をまとめます。全リリースの変更履歴全文は本体リポジトリの [CHANGELOG.md（1.0.0+）](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)（および [0.6.1 以前](https://github.com/stonekiln/SPELs-DIecast/blob/0.6.1/Packages/com.stonekiln.spels-diecast/CHANGELOG.md)）を参照してください。
+このページでは、利用者がコード上で直接扱う **公開 API 一覧（`1.1+`）**、**Profiler マーカー（`1.0.1+`）**、および **`1.0.0` 以降で、挙動の確認が必要な版の要点** をまとめます。変更履歴の全文は、本体リポジトリの [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。正式版（`1.0.0`）より前の版の情報は、[Legacy（1.0.0 より前）](/legacy) にまとめています。
 
 ---
 
@@ -110,11 +110,11 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 ---
 
-## 3. バージョニング方針と移行ガイド
+## 3. バージョニング方針と版ごとの変更
 
 `1.0.0` 以降は **SemVer** に従います（互換を壊す変更で major、機能追加で minor、修正・調整で patch）。
 
-### 3.1 移行・挙動確認が必要な版の一覧
+### 3.1 版ごとの確認・変更内容
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
@@ -124,16 +124,3 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 | **`1.1.0`** | **挙動変更**: 新規生成 Mold を非 active で生成し、初回 `Awake` / `OnEnable` が第7フェーズ（注入・UpdateView・購読後の表示時）に 1 回だけ走るよう変更。`Awake` が注入前に走る前提のコードは見直しが必要。 | `5`（再生成不要） |
 | **`1.0.1`〜`1.0.4`** | Profiler マーカー追加（`1.0.1`）、使用開始・終了時の一時メモリ割当削減（`1.0.2`〜`1.0.3`）、Editor 事前生成・診断待ち時間短縮（`1.0.4`）。挙動・API 変更なし。 | `5`（再生成不要） |
 | **`1.0.0`** | 正式版リリース・OpenUPM 標準導入対応（`0.6.1` から実装・保存形式を維持）。 | `5`（再生成不要） |
-| **`0.6.0`〜`0.6.1`** | Prefab 内での `Mold` 入れ子禁止（`0.6.0`）、配置時非シリアライズ引数検査（`0.6.1`）。サブ Prefab は `PrefabRoot` 外へ移動。 | `5` |
-| **`0.4.x` → `0.5.0`** | 下記 §3.2 の API 書き換え後、**Rebuild open scenes** を実行。 | `5`（**要再生成**） |
-| **`0.3.0`〜`0.3.1`** | スコープ型を `MoldMetadata` へ移設（`0.3.0`）、既定フォルダを `Assets/DIecastMolds` へ変更（`0.3.1`）。 | `4` → `5`（**要再生成**） |
-
-### 3.2 `0.4.x` 以前 → `0.5.0+`（`1.1+`）API 書き換え表
-
-| 項目 | 旧 API（廃止） | 現行 API（`0.5.0+` / `1.1+`） |
-|---|---|---|
-| 戻り値なし Factory | `ActionFactory` / `ActionFactory<T1..T3>` | `Factory<Action>` / `Factory<Action<T1..T3>>` |
-| 戻り値あり Factory | `Factory<TResult>` / `Factory<T1..T3, TResult>` | `Factory<Func<TResult>>` / `Factory<Func<T1..T3, TResult>>` |
-| プール再利用 Factory | `Factory<...>` + `builder.RegisterPooled(n).Inject(out f)` | `PooledFactory<TDelegate>` + `builder.Register().Inject(out f, maxRetained: n)` |
-| スコープ型指定 | `builder.Register<TScope>()` | Prefab の `MoldMetadata` で選択しコード側は `builder.Register()` のみ |
-| 使用終了要求 | `ReleaseRequest` / `hub.Release` | `EndRequest` / `hub.End` |

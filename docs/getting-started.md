@@ -11,9 +11,26 @@ description: Unity 6 (6000.3+) への OpenUPM 導入（1.1+）、Git URL 代替�
 
 ## 1. インストール（OpenUPM 標準）
 
-`SPELs-DIecast` 本体は **OpenUPM** から導入するのが標準です（依存する `VContainer 1.18.0` と `R3 1.3.1` も同じレジストリから自動解決されます）。
+`SPELs-DIecast` 本体は **OpenUPM** から導入するのが標準です。依存する `VContainer 1.18.0` と `R3 1.3.1` も、同じレジストリから自動で導入されます。
 
-プロジェクトの `Packages/manifest.json` に、**既存の `dependencies` を残したまま** 以下を追記します。
+### 1.1 Unity Editor の UI から入れる場合
+
+1. **Edit > Project Settings > Package Manager** を開き、**Scoped Registries** の **+** を押して、次の値を入力して **Save**（または **Apply**）します。
+
+   | 項目 | 値 |
+   |---|---|
+   | Name | `OpenUPM` |
+   | URL | `https://package.openupm.com` |
+   | Scope(s) | `com.stonekiln` / `org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`（4 つを 1 つずつ追加） |
+
+2. **Window > Package Manager** を開き、左上のドロップダウンを **Packages: My Registries** に切り替えます。
+3. 一覧の **SPELs-DIecast** を選び、版（`1.1.3`）を確かめて **Install** を押します。VContainer と R3 は自動で一緒に入ります。
+4. 導入が終わると、Package Manager の **In Project** に `SPELs-DIecast` と、依存の `VContainer`、`R3` が並びます。コンパイルエラーが出ていなければ完了です。
+
+<details>
+<summary>manifest.json で確認・直接編集する場合</summary>
+
+UI の操作をすると、プロジェクトの `Packages/manifest.json` に次の内容が書き込まれます。**導入できているかの確認**に使えます。UI を使わずに、既存の `dependencies` を残したままこの内容を直接追記しても、同じ結果になります。
 
 ```json
 {
@@ -35,35 +52,38 @@ description: Unity 6 (6000.3+) への OpenUPM 導入（1.1+）、Git URL 代替�
 }
 ```
 
-- **Unity Editor の UI から入れる場合**: **Edit > Project Settings > Package Manager** の Scoped Registries に上記 4 スコープを登録し、**Window > Package Manager** の **Packages: My Registries** から `SPELs-DIecast` を Install します。
-- **任意パッケージ（必要な場合のみ）**:
-  - **`R3.Unity`（`com.cysharp.r3`）**: `SPELs-DIecast` 本体は `org.nuget.r3` のみを使い、`com.cysharp.r3` に依存しません。利用者コードで `Observable.EveryUpdate()` やフレーム基準の `Observable.Interval` 等を使う場合は別途追加してください。
-  - **Input System（`com.unity.inputsystem >= 1.0.0`）**: 導入されている場合のみ Input System 連携（実験的）が有効化されます。
-
-<details>
-<summary>Git URL から導入する場合（OpenUPM を使えない環境向け）</summary>
-
-`scopedRegistries`（`org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`）は同様に必要です。`dependencies` に以下を指定するか、Package Manager の **+** > **Install package from git URL** へ貼り付けてください（先頭スラッシュ付きの `?path=/Packages/...` を推奨）。
-
-```json
-"com.stonekiln.spels-diecast": "https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.3"
-```
-
-- タグ固定（`#1.1.3`）を推奨します。`#main` を指定した場合も Unity が `Packages/packages-lock.json` にコミットハッシュを固定するため、自動追従はしません。
+- `scopes` の 4 つのうち 1 つでも欠けると、依存パッケージが見つからず導入に失敗します。
+- 版を上げるときは、`dependencies` の版番号（`1.1.3`）を新しい版に書き換えるか、Package Manager の **Update** を使います。
 
 </details>
 
-<details>
-<summary>動作要件・依存パッケージの詳細</summary>
+### 1.2 Git URL から導入する場合（OpenUPM を使えない環境向け）
+
+OpenUPM に接続できない環境では、Git URL から入れます。**Scoped Registries（`org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`）の登録は、この場合も必要です**（依存パッケージの取得に使うため）。
+
+1. 上の 1.1 の手順 1 と同じ画面で、Scoped Registries を登録します（`com.stonekiln` は不要です）。
+2. **Window > Package Manager** の左上の **+** > **Install package from git URL** に、次の URL を貼り付けて **Install** します。
+
+```text
+https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.3
+```
+
+- 末尾の `#1.1.3` がタグ（版）の指定です。**タグを固定する**ことを推奨します。`#main` を指定しても、Unity は `Packages/packages-lock.json` にコミットのハッシュを固定するので、自動では追従しません。
+- `manifest.json` に直接書く場合は、`dependencies` に `"com.stonekiln.spels-diecast": "<上の URL>"` を追加します。
+
+### 1.3 動作要件・依存パッケージの詳細
 
 | 項目 | バージョン / パッケージID | 備考 |
 |---|---|---|
 | Unity | `6000.3` 以降（Unity 6） | 最小対応バージョン |
-| VContainer | `jp.hadashikick.vcontainer`: `1.18.0` | OpenUPM で自動解決 |
-| R3 (Core) | `org.nuget.r3`: `1.3.1` | OpenUPM で自動解決 |
-| Unity UI Module | `com.unity.modules.ui`: `1.0.0` | Unity 標準組み込み |
+| VContainer | `jp.hadashikick.vcontainer`: `1.18.0` | OpenUPM で自動導入 |
+| R3 (Core) | `org.nuget.r3`: `1.3.1` | OpenUPM で自動導入 |
+| Unity UI Module | `com.unity.modules.ui`: `1.0.0` | Unity 標準の組み込み |
 
-</details>
+必要な場合だけ追加するパッケージ:
+
+- **`R3.Unity`（`com.cysharp.r3`）**: `SPELs-DIecast` 本体は `org.nuget.r3` だけを使い、`com.cysharp.r3` には依存しません。自分のコードで `Observable.EveryUpdate()` や、フレーム基準の `Observable.Interval` などを使う場合は、別途追加してください。
+- **Input System（`com.unity.inputsystem >= 1.0.0`）**: 導入されている場合だけ、Input System 連携（実験的）が有効になります。
 
 ---
 
@@ -229,5 +249,5 @@ namespace DIecast.Samples.Basic
 
 ## 次のステップ
 
-- **`Mold` の命名理由と2種類の `Lifetime` の境界を理解する** → **[Core Concepts](/concepts)**
+- **`Mold` と通常 Prefab の使い分けと、購読の寿命を理解する** → **[Core Concepts](/concepts)**
 - **スコープ構築と `Factory` / `PooledFactory` の詳細仕様を見る** → **[Scopes & Ownership](/scopes)** / **[Prefabs, Molds & Preview](/prefabs-and-molds)**

@@ -148,7 +148,7 @@ namespace MyApp.Notices
 
 ### `[MoldArgument]` と `TDelegate` の契約ルール
 
-- **引数個数**: **0〜3 個**（4 個以上は `record` / `struct` にまとめる）。
+- **引数個数**: **0〜3 個**（4 個以上は 1 つの `struct` にまとめる。まとめた型はシリアライズ可能にする。下の「引数の型は、できるだけシリアライズ可能にする」を参照）。
 - **同型の重複禁止**: DI コンテナ内で型ごとに解決するため、同じ型（例: `int` 2 個）は指定できません。意味ごとの型で包みます。
 - **予約型**: `LifetimeArguments` と `LifecycleEventHub` は指定不可。
 - **型集合の照合**: `[MoldArgument]` の型集合と `Factory` デリゲート引数の型集合は Rebuild・Play 前・ビルド前に一致検査されます（順番違いは許容）。
@@ -174,9 +174,33 @@ public void SpawnConfigure(SpawnerBuilder builder)
 }
 ```
 
+### 引数の型は、できるだけシリアライズ可能にする {#serializable-arguments}
+
+`Factory` / `PooledFactory` の引数は、どんな型でも渡せます。ただし、**`Mold` をシーンに直接置く（Placed Mold）ときは、引数を Inspector から入力する**ので、Unity がシリアライズできる型でなければなりません。非シリアライズの型（C# の `record`、インターフェース、コンストラクタ引数だけで作る `class` など）の引数を持つ Mold をシーンに置くと、Console にエラーが出ます（[§2](#placed-molds) 参照）。
+
+そのため、次のように実装しておくことを推奨します。
+
+- 引数は `[Serializable]` を付けた `struct` / `class` に、`public` フィールド（または `[SerializeField]`）で値を持たせる。
+- 中身には、数値・`string`・`bool`・列挙型・`Color`・`Vector3` などの Unity が扱える型と、`Texture2D` や `ScriptableObject` などの `UnityEngine.Object` の参照を使う。
+
+```csharp
+// 推奨: シリアライズ可能。Factory からも、シーンへの配置（Inspector 入力）からも使える
+[Serializable]
+public struct BallSpec
+{
+    public Texture2D Texture;
+    public float Bounciness;
+}
+
+// Factory 専用: record は Unity がシリアライズしないので、シーンには置けない
+public sealed record BallSpecRecord(Texture2D Texture, float Bounciness);
+```
+
+Factory でしか生成しない Mold なら `record` でも動きますが、あとからシーンへ置きたくなったときに、引数の型を作り直すことになります。
+
 ---
 
-## 2. シーン直接配置 `Mold`（Placed Molds）
+## 2. シーン直接配置 `Mold`（Placed Molds） {#placed-molds}
 
 固定レイアウト画面やステージ基盤は、Spawner を書かず Prefab を直接シーンへ配置できます。
 

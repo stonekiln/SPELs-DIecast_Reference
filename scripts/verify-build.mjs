@@ -88,6 +88,7 @@ async function main() {
     'diagnostics.html',
     'errors.html',
     'api-and-changelog.html',
+    'legacy.html',
     'en/index.html',
     'llms-full.txt',
     'llms.txt',
@@ -196,7 +197,7 @@ async function main() {
       }
     }
 
-    if (relMd !== 'api-and-changelog.md') {
+    if (relMd !== 'api-and-changelog.md' && relMd !== 'legacy.md') {
       for (const re of deprecatedApisOutsideMigration) {
         if (re.test(content)) {
           errors.push(`Deprecated pre-0.5.0 API found in active guide docs/${relMd}: matched ${re}`);

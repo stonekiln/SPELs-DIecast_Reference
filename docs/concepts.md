@@ -1,11 +1,11 @@
 ---
 title: Core Concepts（中核概念と設計思想）
-description: 個体単位のDIスコープ、Moldと通常Prefabの使い分け、LifetimeObjectとUsageLifetimeの寿命境界、Editor事前生成。
+description: 個体単位のDIスコープ、Moldと通常Prefabの使い分け、購読の寿命、Moldの自動収集と事前シリアライズ。
 ---
 
 # Core Concepts（中核概念）
 
-SPELs-DIecast を迷わず使いこなすための **4 つの概念** を解説します。
+SPELs-DIecast を迷わず使うための **4 つの概念** を解説します。
 
 > **用語メモ**: 本リファレンスでは、Mold から生成された 1 つのインスタンスを **「個体」**、プールされた個体の 1 回分の使用期間（`Spawn`〜`EndRequest`）を **「貸出」** と呼びます。
 
@@ -38,29 +38,129 @@ flowchart TB
 
 ## 2. `Mold` と通常 Prefab の使い分け
 
-**`Mold`（モールド：鋳型）** とは、**「パラメータ注入前の抽象化プレハブ」** を指します。`Mold` 配置フォルダ（既定 `Assets/DIecastMolds`）に置いた Prefab はルートに `MoldMetadata` を持ち、スコープ型・引数契約（`[MoldArgument]` 0〜3個）・部品一覧を保持します。
+**`Mold`（モールド：鋳型）** は、「同じ種類のオブジェクトを、パラメータだけ変えて何個も作る」ための Prefab です。
 
-> 名前空間には見つけやすい一般名詞 `DIecast.Prefabs` を使いつつ、通常の Prefab と混同しないよう型名・属性名に `Mold` を残しています（詳しい設計意図はリポジトリ側ドキュメントを参照）。
+### 例：バスケットボールとサッカーボール
 
-| 観点 | 通常の Unity Prefab（`PrefabRoot` 外） | `Mold`（`PrefabRoot` 配下） |
+球技のゲームで、バスケットボール、サッカーボール、テニスボールなど、いろいろなボールを出したいとします。
+
+- **従来のやり方**: ボールの種類ごとに `BasketBall.prefab`、`SoccerBall.prefab`、`TennisBall.prefab` を作ります。どれも「球体・`Rigidbody`・`Collider`・見た目・挙動のスクリプト」という同じ構造なので、部品を 1 つ足すたびに全部の Prefab を直すことになります。
+- **SPELs-DIecast のやり方**: 「ボール」という **1 つの Prefab（Mold）** だけを `Ball.prefab` として保存します。ボールごとに違うもの（テクスチャ、反発係数、質量など）は、**生成時に渡す引数**として管理します。
+
+```csharp
+using System;
+using UnityEngine;
+
+// ボール 1 個ぶんのパラメータ。ボールの種類は、この値の違いだけで表す。
+[Serializable]
+public struct BallSpec
+{
+    public Texture2D Texture;
+    public float Bounciness;
+    public float Mass;
+}
+```
+
+```csharp
+using DIecast.Prefabs;
+using DIecast.Scopes;
+
+// Ball.prefab のスコープ型。受け取る引数の型を宣言する。
+[MoldArgument(typeof(BallSpec))]
+public sealed class BallLifetime : LifetimeObject
+{
+    protected override void Install(ContainerInstaller installer) { }
+
+    protected override void Register(ComponentRegister register)
+    {
+        register.ComponentInChild<BallSetup>();
+    }
+}
+```
+
+```csharp
+using DIecast.Lifetimes;
+using DIecast.Scopes;
+using UnityEngine;
+
+// 受け取った BallSpec を、ボールの見た目と物理へ反映する。
+public sealed class BallSetup : MonoBehaviour, IViewUpdater
+{
+    [SerializeField] Renderer ballRenderer;
+    [SerializeField] Rigidbody body;
+    [SerializeField] Collider ballCollider;
+
+    BallSpec spec;
+
+    public void Injection(InjectableResolver resolver)
+    {
+        resolver.Inject(out spec);
+    }
+
+    public void UpdateView(ViewContext context)
+    {
+        ballRenderer.material.mainTexture = spec.Texture;
+        ballCollider.material.bounciness = spec.Bounciness;
+        body.mass = spec.Mass;
+    }
+}
+```
+
+```csharp
+using System;
+using DIecast.Prefabs;
+using UnityEngine;
+
+public sealed class BallSpawner : MonoBehaviour, ILifetimeSpawner
+{
+    [SerializeField] BallSpec basketball;
+    [SerializeField] BallSpec soccerBall;
+
+    [Mold("Sports/Ball")] PooledFactory<Action<BallSpec>> ballPool;
+
+    public void SpawnConfigure(SpawnerBuilder builder)
+    {
+        builder.Register().Inject(out ballPool, maxRetained: 16);
+    }
+
+    public void ThrowBasketball() => ballPool.Spawn(basketball);
+    public void KickSoccerBall() => ballPool.Spawn(soccerBall);
+}
+```
+
+ボールの種類を増やすときは、`BallSpec` の値を 1 組増やすだけです。ボールの構造（部品の追加など）を変えるときは、`Ball.prefab` を 1 つ直せば、すべての種類に反映されます。生成された 1 個ずつのボールは、それぞれ独立した DI スコープとイベントの通り道を持つので、ボール同士で状態が混ざりません。
+
+### Mold と通常 Prefab の使い分け
+
+`Mold` 配置フォルダ（既定 `Assets/DIecastMolds`）に置いた Prefab は、ルートに `MoldMetadata` が付き、スコープ型・引数の型（`[MoldArgument]` 0〜3個）・部品の一覧を保持します。上の `Ball.prefab` がこれにあたります。一方、ボールの影の丸や装飾のような「自分だけの引数や DI スコープが要らない見た目のまとまり」は、通常の Prefab のままで構いません。
+
+| 観点 | 通常の Unity Prefab（Mold 配置フォルダの外） | `Mold`（Mold 配置フォルダの中） |
 |---|---|---|
-| **いつ使うか** | ボタンや装飾など、独自の DI スコープや引数契約が要らない見た目・部品のまとまり | 独立した DI スコープ・型付き生成引数・プール再利用・終了契約を持たせたい単位 |
-| **他の `Mold` への Prefab 入れ子** | **可能**（部品サブ Prefab として自由に配置可） | **禁止**（`Mold` 内に別 `Mold` を入れ子にするとエラー。シーン配置か `Factory` で生成する） |
-| **生成・配置手段** | 通常の Unity ワークフロー | `[Mold("論理パス")]` の `Factory` / `PooledFactory`、またはシーン直接配置 |
-| **メタデータ** | なし | ルートに `MoldMetadata` を自動付与 |
+| **いつ使うか** | ボタンや装飾など、独自の DI スコープや引数が要らない、見た目・部品のまとまり | 個体ごとに独立した DI スコープ、型付きの生成引数、プール再利用、終了の手順を持たせたい単位（上の例の「ボール」） |
+| **Prefab の入れ子** | **可能**（部品のサブ Prefab として自由に置ける） | 別の `Mold` を中に入れ子にすることは**禁止**（エラーになる）。別の `Mold` は、シーン配置か `Factory` で生成する |
+| **生成・配置の手段** | 通常の Unity の方法 | `[Mold("論理パス")]` の `Factory` / `PooledFactory`、またはシーンへの直接配置 |
+| **メタデータ** | なし | ルートに `MoldMetadata` が自動で付く |
+
+::: tip Factory の引数は、できるだけシリアライズ可能な型にする
+`Mold` をシーンへ直接置く場合、引数は Inspector から入力するので、Unity がシリアライズできる型でなければ置けません。`Factory` / `PooledFactory` だけで生成する Mold なら制限はありませんが、**引数の型は `[Serializable]` な `struct` / `class`（上の `BallSpec` のような型）にしておく**と、あとからシーンへ置きたくなったときにも使えます。詳しくは [Prefabs, Molds & Preview](/prefabs-and-molds#serializable-arguments) を参照してください。
+:::
 
 ---
 
-## 3. 2種類の `Lifetime` の区別：`LifetimeObject` vs `UsageLifetime`
+## 3. 購読の寿命：`AddTo(context.Lifetime)` だけ覚える
 
-「Lifetime」を含む 2 つの公開型は生存期間がまったく異なります。
+個体のスコープ（`LifetimeObject`）は、DI コンテナと、その個体の部品の一覧を持ちます。購読（R3 の `Subscribe`）の寿命は、**`Subscribe` メソッドの中で `.AddTo(context.Lifetime)` を付けるだけ**で、個体の使用期間に合わせられます。
 
-| 比較軸 | `DIecast.Scopes.LifetimeObject` | `DIecast.Lifetimes.UsageLifetime` |
-|---|---|---|
-| **正体** | 個体単位の物理 DI コンテナスコープ（VContainer `LifetimeScope` 派生） | `Spawn` から `EndRequest` までの **1 回の貸出期間ごとの購読寿命** |
-| **生成・破棄** | `GameObject` 初回生成時に `Build` され、`Destroy` まで存続 | 貸出ごとに新規生成され、**終了・返却時に即座に破棄（Dispose）** |
-| **`PooledFactory` 再利用時** | **破棄されずプールに保持**（2回目以降は `Instantiate` と `Build` をやり直さない） | **返却時に破棄して登録済み購読を一括解除し、次回貸出で別インスタンスへ切替** |
-| **主な用途** | `Install` / `Register` でスコープ構成を定義 | `Subscribe` 内で `.AddTo(context.Lifetime)` として R3 購読等を登録 |
+- 個体が使われている（アクティブな）間だけ、購読が有効になります。
+- 個体が終了して非表示になる（プールへ返る）ときに、`AddTo` で登録した購読がすべて自動で解除されます。
+- プールで再利用されたときは、新しい使用期間の購読として、`Subscribe` がもう一度呼ばれます。
+
+```csharp
+public void Subscribe(SubscriptionContext context)
+{
+    greetEvents.Subscribe(greet => Debug.Log(greet.Message)).AddTo(context.Lifetime);
+}
+```
 
 ### プール再利用時の寿命境界（実コードの処理順）
 
@@ -97,9 +197,14 @@ sequenceDiagram
 
 ---
 
-## 4. Editor 事前生成（パフォーマンス判断のための背景）
+## 4. Mold の自動収集と事前シリアライズ
 
-個体生成のたびに `GetComponentsInChildren` で階層を再走査すると、部品数や生成数が増えたときに CPU 時間や GC 割り当てが膨らみやすくなります。SPELs-DIecast は **Prefab 内の部品一覧・Factory 対応付け・シーン到達カタログ** を Editor 時に事前保存し、実行時は個体ごとの階層再走査を行わず保存済み配列と辞書参照から部品を引きます。
+SPELs-DIecast は、ゲームの中で使う Mold を、Editor が自動で集めて、あらかじめシリアライズしておきます。
 
-- スコープ型の名前解決（スポーナー登録時の `Type.GetType`）や `[EventHub]` 初回解析、および VContainer 自体のコンテナ構築は実行時に行われます。
-- 事前生成と検証ガードの詳しい動作・エラー対処は **[Diagnostics & Guards](/diagnostics)** を参照してください。
+- **集める対象**: シーンに配置した Mold、`[Mold("...")]` で指定された Mold、そして Mold 同士の参照をたどって見つかる Mold です。
+- **保存されるもの**: 各 Mold の部品の一覧、Factory フィールドと Prefab の対応、シーンから到達できる Mold のカタログです。Play の開始時とビルドの前に、自動で更新されます。
+- **利用者がすること**: Mold を所定のフォルダに置き、コードに `[Mold("...")]` を書くだけです。
+
+補足として、どのシーンからも、どの Mold からも参照されない Mold は、ゲーム内で使われないテスト用の Mold とみなされ、カタログに載らず、ビルドにも含まれません。
+
+事前生成と検証の詳しい動作とエラーの対処は、**[Diagnostics & Guards](/diagnostics)** を参照してください。
