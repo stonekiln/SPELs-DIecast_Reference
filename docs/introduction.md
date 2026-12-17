@@ -57,8 +57,13 @@ scoreChanged.OnNext(10);
 
 それぞれの詳しい使い方は、公式の資料を参照してください。
 
-- **VContainer**（DI コンテナ）: <https://vcontainer.hadashikick.jp/>
-- **R3**（イベント）: <https://github.com/Cysharp/R3>
+- **VContainer**（DI コンテナ）: [公式ドキュメント（日本語）](https://vcontainer.hadashikick.jp/ja/) / [English](https://vcontainer.hadashikick.jp/)
+- **R3**（イベント）: 専用のドキュメントサイトは無く、[GitHub の README](https://github.com/Cysharp/R3) が公式の解説です（英語）。このサイトを読むうえで役に立つ節は、次のとおりです。
+  - [Core Interface](https://github.com/Cysharp/R3#core-interface)（`Subscribe` や `OnNext` の基本）
+  - [Subjects](https://github.com/Cysharp/R3#subjectsreactiveproperty)（`Subject` と `ReactiveProperty`）
+  - [Disposable](https://github.com/Cysharp/R3#disposable)（購読の解除）
+  - [Operator Reference](https://github.com/Cysharp/R3#operator-reference)（`Where` などの演算子の一覧）
+  - [Unity](https://github.com/Cysharp/R3#unity)（Unity での使い方）
 
 ---
 
