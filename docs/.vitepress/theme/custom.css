@@ -241,3 +241,22 @@
   .VPNavBar .VPNavBarHamburger { display: flex; flex-shrink: 0; }
   .VPNavScreen { display: block; }
 }
+
+/* Same blue family as the detail dialog, with stronger contrast for the
+ * current result. Native ranges also preserve code syntax and link structure. */
+::highlight(diecast-search-match) {
+  background-color: #dbeafe;
+  color: #1e3a8a;
+}
+::highlight(diecast-search-active) {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+.dark ::highlight(diecast-search-match) {
+  background-color: #244575;
+  color: #dbeafe;
+}
+.dark ::highlight(diecast-search-active) {
+  background-color: #93c5fd;
+  color: #172554;
+}

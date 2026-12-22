@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, markRaw, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, markRaw, onMounted, onBeforeUnmount, nextTick, ref, shallowRef, watch } from 'vue';
 import { useData, useRouter } from 'vitepress';
 import { useSessionStorage } from '@vueuse/core';
 import MiniSearch, { type SearchResult } from 'minisearch';
 import localSearchIndex from '@localSearchIndex';
+import { clearSearchHighlight, updateSearchHighlight } from './searchHighlight';
 
 const loadLocalSearchBox = () =>
   import('vitepress/dist/client/theme-default/components/VPLocalSearchBox.vue');
@@ -36,7 +37,11 @@ onMounted(() => {
   void loadLocalSearchBox().catch(() => {});
   window.addEventListener('hashchange', syncLocation);
 });
-onBeforeUnmount(() => window.removeEventListener('hashchange', syncLocation));
+onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', syncLocation);
+  cancelAnimationFrame(highlightFrame);
+  clearSearchHighlight();
+});
 
 // Use the same locale index, matching configuration and 16-result ranking as
 // VPLocalSearchBox. Do not create a second, differently ranked search index.
@@ -93,8 +98,23 @@ function syncLocation() {
   const current = locationKey(window.location.href);
   selectedId.value = results.value.find(r => locationKey(r.id) === current)?.id ?? '';
 }
-watch(query, () => { selectedId.value = ''; });
+let highlightFrame = 0;
+function scheduleHighlight(scroll = false) {
+  if (!mounted.value) return;
+  cancelAnimationFrame(highlightFrame);
+  highlightFrame = requestAnimationFrame(() => {
+    const current = results.value[selected.value];
+    updateSearchHighlight(query.value, current?.id ?? '', Object.keys(current?.match ?? {}), scroll);
+  });
+}
+watch(query, () => {
+  selectedId.value = '';
+  clearSearchHighlight();
+});
 watch(() => router.route.path, syncLocation);
+watch([mounted, query, selectedId, () => router.route.path, index], () => {
+  scheduleHighlight();
+}, { flush: 'post' });
 
 async function step(direction: -1 | 1) {
   if (disabled.value) return;
@@ -106,7 +126,11 @@ async function step(direction: -1 | 1) {
   navigating.value = true;
   try {
     await router.go(id);
-    if (results.value.some(r => r.id === id)) selectedId.value = id;
+    if (results.value.some(r => r.id === id)) {
+      selectedId.value = id;
+      await nextTick();
+      scheduleHighlight(true);
+    }
   } finally {
     navigating.value = false;
   }
@@ -128,6 +152,7 @@ function closeSearch() {
   // Preserve the shared search word. The modal may initiate asynchronous routing.
   requestAnimationFrame(() => {
     syncLocation();
+    scheduleHighlight();
     detailsButton.value?.focus({ preventScroll: true });
   });
 }
