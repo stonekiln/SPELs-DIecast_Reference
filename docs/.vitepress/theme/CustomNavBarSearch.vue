@@ -5,11 +5,12 @@ import { useSessionStorage } from '@vueuse/core';
 import MiniSearch, { type SearchResult } from 'minisearch';
 import localSearchIndex from '@localSearchIndex';
 import { clearSearchHighlight, updateSearchHighlight } from './searchHighlight';
+import { orderedSearchResults } from './searchOrder.mjs';
 
 const loadLocalSearchBox = () =>
   import('vitepress/dist/client/theme-default/components/VPLocalSearchBox.vue');
 const VPLocalSearchBox = defineAsyncComponent({ loader: loadLocalSearchBox });
-const { localeIndex, theme } = useData();
+const { localeIndex, theme, site } = useData();
 const router = useRouter();
 const mounted = ref(false);
 const showSearch = ref(false);
@@ -43,8 +44,8 @@ onBeforeUnmount(() => {
   clearSearchHighlight();
 });
 
-// Use the same locale index, matching configuration and 16-result ranking as
-// VPLocalSearchBox. Do not create a second, differently ranked search index.
+// Use the same locale index and matching configuration as VPLocalSearchBox.
+// Navigation and Details share the same full, sidebar-ordered hit list.
 watch([mounted, localeIndex], async ([ready, locale], _, onCleanup) => {
   if (!ready) return;
   let stale = false;
@@ -76,7 +77,7 @@ watch([mounted, localeIndex], async ([ready, locale], _, onCleanup) => {
 
 const results = computed<SearchResult[]>(() =>
   query.value.trim() && index.value
-    ? index.value.search(query.value).slice(0, 16)
+    ? orderedSearchResults(index.value, query.value, theme.value.sidebar, site.value.base)
     : []);
 const selected = computed(() => results.value.findIndex(r => r.id === selectedId.value));
 const count = computed(() => query.value.trim()

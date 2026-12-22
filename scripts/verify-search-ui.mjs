@@ -26,15 +26,38 @@ try {
   assert.equal(await page.locator('.VPLocalSearchBox').count(), 0);
   await page.waitForFunction(() => CSS.highlights.get('diecast-search-match')?.size > 0);
   assert(await page.evaluate(() => [...CSS.highlights.get('diecast-search-match')].every(r => /mold/i.test(r.toString()))));
+  const total = Number((await count.textContent()).split('/')[1]);
+  assert(total > 16, 'Header must not truncate broad matches to 16 sections');
   await page.screenshot({ path: 'preview-screenshots/01-header.png' });
+  // Details must cover exactly the same full result set and page order.
+  await details.click();
+  const fullModal = page.locator('.VPLocalSearchBox');
+  await fullModal.waitFor();
+  await page.waitForFunction(n => document.querySelectorAll('.VPLocalSearchBox a.result').length === n, total);
+  const orderedUrls = await fullModal.locator('a.result').evaluateAll(links => links.map(a => a.href));
+  const tocOrder = ['/', '/introduction', '/getting-started', '/concepts', '/scopes', '/prefabs-and-molds',
+    '/events', '/lifetimes-and-pooling', '/input-system', '/diagnostics', '/errors', '/api-and-changelog', '/legacy'];
+  const pageKey = url => '/' + new URL(url).pathname.split('/SPELs-DIecast_Reference/')[1].replace(/\/$/, '');
+  const tocRanks = orderedUrls.map(url => tocOrder.indexOf(pageKey(url)));
+  assert(tocRanks.every((r, i) => r >= 0 && (i === 0 || tocRanks[i - 1] <= r)), 'Details must follow sidebar order');
+  assert(tocRanks.some(r => r >= 8), 'Broad search must reach the extension/reference pages');
+  await page.keyboard.press('Escape');
+  await fullModal.waitFor({ state: 'hidden' });
+  // From an unselected search, previous wraps to the final result even if it
+  // is far beyond the old 16-item cap, and next wraps back to the first.
+  await prev.click();
+  await page.waitForURL(orderedUrls.at(-1));
+  await page.waitForFunction(n => document.querySelector('.diecast-search-count').textContent === n + '/' + n, total);
   await next.click();
+  await page.waitForURL(orderedUrls[0]);
   await page.waitForFunction(() => /^1\//.test(document.querySelector('.diecast-search-count').textContent));
   await page.waitForFunction(() => CSS.highlights.get('diecast-search-active')?.size > 0);
   assert(await page.evaluate(() => [...CSS.highlights.get('diecast-search-active')].every(r => /mold/i.test(r.toString()))));
   const first = page.url();
+  assert.equal(first, orderedUrls[0]);
   await next.click();
   await page.waitForFunction(() => /^2\//.test(document.querySelector('.diecast-search-count').textContent));
-  assert.notEqual(page.url(), first);
+  assert.equal(page.url(), orderedUrls[1]);
   await prev.click();
   await page.waitForURL(first);
   await page.waitForFunction(() => CSS.highlights.get('diecast-search-active')?.size > 0);
