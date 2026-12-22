@@ -477,7 +477,7 @@ async function verifyLocalSearchIndex(errors) {
       ['Mold', ['/concepts', '/prefabs-and-molds']],
       ['PooledFactory', ['/prefabs-and-molds']],
       ['Input System', ['/input-system']],
-      ['PlacedMoldChecker', ['/diagnostics']],
+      ['MoldBaker', ['/diagnostics']],
       ['SPELS0097', ['/errors']],
       ['Profiler', ['/api-and-changelog']],
       ['Legacy', ['/legacy']],

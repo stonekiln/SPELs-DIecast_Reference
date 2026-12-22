@@ -38,6 +38,20 @@ jobs:
             cp -a docs/.vitepress/dist/. preview-package/SPELs-DIecast_Reference/
             cp scripts/serve-preview.mjs scripts/preview.cmd preview-package/
           fi
+      - name: Verify packaged local preview
+        run: |
+          test -f preview-package/preview.cmd
+          node preview-package/serve-preview.mjs > /tmp/preview-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/SPELs-DIecast_Reference/ -o /tmp/preview-index.html; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/SPELs-DIecast_Reference/en/errors -o /tmp/preview-errors.html
+          curl -fsS http://127.0.0.1:4173/SPELs-DIecast_Reference/legacy -o /tmp/preview-legacy.html
+          grep -q 'SPELs-DIecast' /tmp/preview-index.html
+          grep -q 'SPELS0097' /tmp/preview-errors.html
       - name: Upload preview site (not deployed)
         id: preview
         if: always()

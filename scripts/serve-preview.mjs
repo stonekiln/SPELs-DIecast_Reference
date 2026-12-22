@@ -44,7 +44,7 @@ server.on('listening', () => {
   const url = 'http://127.0.0.1:' + server.address().port + base;
   console.log('Preview: ' + url + '\nKeep this window open; Ctrl+C stops the preview.');
   if (openBrowser && process.platform === 'win32') {
-    const child = spawn('cmd.exe', ['/d', '/c', 'start', '""', url], { stdio: 'ignore', windowsHide: true });
+    const child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { stdio: 'ignore', windowsHide: true });
     child.on('error', () => console.log('Open the displayed URL manually.'));
   }
 });

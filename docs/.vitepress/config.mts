@@ -22,7 +22,7 @@ export default defineConfig({
       name: 'diecast:full-ordered-detail-search',
       enforce: 'pre',
       transform(code, id) {
-        if (!id.replace(/\\\\/g, '/').endsWith('/VPLocalSearchBox.vue')) return;
+        if (!id.replace(/\\/g, '/').endsWith('/VPLocalSearchBox.vue')) return;
         if (!detailSearchLimits.test(code) || !code.includes('<script lang="ts" setup>')) {
           throw new Error('VitePress local search changed: update the ordered Details integration.');
         }
