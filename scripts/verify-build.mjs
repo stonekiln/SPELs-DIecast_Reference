@@ -266,7 +266,7 @@ async function main() {
     }
   }
 
-  // 4b. Verify llms-full.txt is absent from top nav and present in footer, custom click-only search button is rendered without shortcut keycaps, and ai-context/ is excluded from VitePress HTML
+  // 4b. Verify llms-full.txt is absent from top nav and present in footer, inline search is rendered without shortcut keycaps, and ai-context/ is excluded from VitePress HTML
   for (const landingRel of ['index.html', 'concepts.html', 'en/index.html']) {
     const landingPath = path.join(distDir, landingRel);
     if (!fs.existsSync(landingPath)) {
@@ -285,10 +285,10 @@ async function main() {
     }
     const searchMatch = landingHtml.match(/<div[^>]*class="[^"]*VPNavBarSearch[^"]*"[^>]*>[\s\S]*?<\/button><\/div><\/div>/);
     if (!searchMatch) {
-      errors.push(`Custom click-only search button container missing in ${landingRel}`);
+      errors.push(`Inline search container missing in ${landingRel}`);
     } else {
-      if (!searchMatch[0].includes('diecast-search-button')) {
-        errors.push(`Expected custom diecast-search-button in ${landingRel}`);
+      for (const token of ['diecast-search-input', 'diecast-search-step', 'diecast-search-details', 'diecast-search-count']) {
+        if (!searchMatch[0].includes(token)) errors.push(`Expected ${token} in ${landingRel}`);
       }
       if (searchMatch[0].includes('DocSearch-Button-Keys') || searchMatch[0].includes('<kbd')) {
         errors.push(`Keyboard shortcut keycaps must not appear in search button (${landingRel})`);
