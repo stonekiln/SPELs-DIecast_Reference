@@ -217,3 +217,27 @@
 .diecast-doc-footer a:hover {
   color: var(--vp-c-brand-1);
 }
+
+/* Keep the inline search and navigation in the existing single header row. */
+.VPNavBar .content { min-width: 0; }
+@media (max-width: 520px) {
+  .VPNavBar .wrapper { padding-left: 8px; }
+  .VPNavBar .title .VPNavBarTitle .title { font-size: 0; }
+  .VPNavBar .title .VPNavBarTitle .logo { margin-right: 0; }
+}
+@media (min-width: 768px) and (max-width: 1250px) {
+  .VPNavBar .VPNavBarMenuLink,
+  .VPNavBar .VPNavBarMenuGroup .button { padding-left: 5px; padding-right: 5px; }
+}
+
+/* Below desktop width, use VitePress's existing menu screen rather than
+ * squeezing the search controls behind the sidebar/title. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .VPNavBar .VPNavBarMenu,
+  .VPNavBar .VPNavBarTranslations,
+  .VPNavBar .VPNavBarAppearance,
+  .VPNavBar .VPNavBarSocialLinks,
+  .VPNavBar .VPNavBarExtra { display: none; }
+  .VPNavBar .VPNavBarHamburger { display: flex; flex-shrink: 0; }
+  .VPNavScreen { display: block; }
+}

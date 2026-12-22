@@ -1,0 +1,36 @@
+name: Search preview (no deployment)
+on:
+  pull_request:
+    paths:
+      - 'docs/.vitepress/**'
+      - 'scripts/verify-search-ui.mjs'
+      - 'scripts/verify-build.mjs'
+      - '.github/workflows/search-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verify-search-ui.mjs
+      - name: Upload browser previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-preview-screenshots
+          path: preview-screenshots/
+      - name: Upload preview site (not deployed)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-preview-site
+          path: docs/.vitepress/dist/
