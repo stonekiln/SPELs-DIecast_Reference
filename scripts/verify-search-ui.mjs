@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 
 const base = 'http://127.0.0.1:4173/SPELs-DIecast_Reference/';
 const server = spawn(process.execPath, ['node_modules/vitepress/bin/vitepress.js', 'preview', 'docs', '--host', '127.0.0.1', '--port', '4173'], { stdio: 'inherit' });
@@ -15,6 +15,28 @@ try {
   await mkdir('preview-screenshots', { recursive: true });
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const referenceMeta = JSON.parse(await readFile('docs/.vitepress/reference-meta.json', 'utf8'));
+  const updatedLabel = referenceMeta.updatedAt.slice(0, 16).replace('T', ' ') + ' JST';
+  for (const [route, name, label, versionLabel] of [
+    ['', 'ja', 'サイト最終更新：', '最新対応版：'],
+    ['en/', 'en', 'Site updated:', 'Latest documented version:'],
+  ]) {
+    await page.goto(base + route);
+    const panel = page.locator('.diecast-reference-meta');
+    assert.equal(await panel.count(), 1);
+    assert((await panel.textContent()).includes(label));
+    assert((await panel.textContent()).includes(versionLabel));
+    assert.equal(await panel.locator('time').getAttribute('datetime'), referenceMeta.updatedAt);
+    assert.equal(await panel.locator('time').textContent(), updatedLabel);
+    assert.equal(await panel.locator('strong').textContent(), referenceMeta.latestSupportedVersion);
+    await page.screenshot({ path: 'preview-screenshots/00-reference-meta-' + name + '.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const rect = await panel.boundingBox();
+    assert(rect && rect.x >= 0 && rect.x + rect.width <= 390, 'Reference metadata off-screen at mobile width');
+    const overflow = await panel.evaluate(el => el.scrollWidth > el.clientWidth + 1);
+    assert(!overflow, 'Reference metadata overflows at mobile width');
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
   await page.goto(base + 'concepts');
   const input = page.locator('.diecast-search-input');
   const count = page.locator('.diecast-search-count');

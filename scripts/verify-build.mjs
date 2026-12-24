@@ -115,6 +115,37 @@ async function main() {
     }
   }
 
+  // Verify the shared site-update metadata on every Japanese and English document.
+  const referenceMeta = JSON.parse(fs.readFileSync(path.join(docsDir, '.vitepress', 'reference-meta.json'), 'utf8'));
+  const { updatedAt, latestSupportedVersion } = referenceMeta;
+  const validTimestamp = typeof updatedAt === 'string'
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+09:00$/.test(updatedAt)
+    && Number.isFinite(Date.parse(updatedAt))
+    && new Date(Date.parse(updatedAt) + 9 * 60 * 60 * 1000).toISOString().slice(0, 19) === updatedAt.slice(0, 19);
+  if (!validTimestamp) {
+    errors.push('reference-meta.json: updatedAt must be a valid ISO 8601 minute in JST (+09:00)');
+  }
+  if (typeof latestSupportedVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(latestSupportedVersion)) {
+    errors.push('reference-meta.json: latestSupportedVersion must be a released X.Y.Z package version');
+  }
+  if (validTimestamp && typeof latestSupportedVersion === 'string') {
+    const updatedLabel = updatedAt.slice(0, 16).replace('T', ' ') + ' JST';
+    for (const rel of requiredOutputs.filter((p) => p.endsWith('.html'))) {
+      const target = path.join(distDir, rel);
+      if (!fs.existsSync(target)) continue;
+      const html = fs.readFileSync(target, 'utf8');
+      const panels = [...html.matchAll(/<div[^>]*class="diecast-reference-meta"[^>]*>[\s\S]*?<\/div>/g)];
+      const en = rel.startsWith('en/');
+      if (panels.length !== 1 || !panels[0][0].includes(en ? 'Site updated:' : 'サイト最終更新：')
+        || !panels[0][0].includes(en ? 'Latest documented version:' : '最新対応版：')
+        || !panels[0][0].includes(`datetime="${updatedAt}"`)
+        || !panels[0][0].includes(`>${updatedLabel}</time>`)
+        || !panels[0][0].includes(`>${latestSupportedVersion}</strong>`)) {
+        errors.push(`Reference update metadata missing or inconsistent in ${rel}`);
+      }
+    }
+  }
+
   // 2. Verify llms-full.txt includes all 10 pages
   const llmsFullPath = path.join(distDir, 'llms-full.txt');
   if (fs.existsSync(llmsFullPath)) {
