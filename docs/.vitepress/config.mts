@@ -4,6 +4,12 @@ import { defineConfig } from 'vitepress';
 const BASE = '/SPELs-DIecast_Reference/';
 const SITE_ORIGIN = 'https://stonekiln.github.io';
 
+// Keep the stock VitePress Details dialog and its UX, replacing only its
+// hard-coded top-16 score ordering. Fail explicitly if upstream changes the
+// targeted implementation rather than silently reintroducing the limit.
+const detailSearchLimits = /results\.value\s*=\s*index\s*\.search\(filterTextValue\)\s*\.slice\(0,\s*16\)/;
+
+
 export default defineConfig({
   base: BASE,
   cleanUrls: true,
@@ -12,8 +18,25 @@ export default defineConfig({
   description: 'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク 公式リファレンス',
 
   vite: {
+    plugins: [{
+      name: 'diecast:full-ordered-detail-search',
+      enforce: 'pre',
+      transform(code, id) {
+        if (!id.replace(/\\/g, '/').endsWith('/VPLocalSearchBox.vue')) return;
+        if (!detailSearchLimits.test(code) || !code.includes('<script lang="ts" setup>')) {
+          throw new Error('VitePress local search changed: update the ordered Details integration.');
+        }
+        return code
+          .replace('<script lang="ts" setup>', '<script lang="ts" setup>\nimport { orderedSearchResults } from "@diecastSearchOrder"')
+          .replace(detailSearchLimits, 'results.value = orderedSearchResults(index, filterTextValue, theme.value.sidebar, vitePressData.site.value.base)');
+      },
+    }],
     resolve: {
       alias: [
+        {
+          find: '@diecastSearchOrder',
+          replacement: fileURLToPath(new URL('./theme/searchOrder.mjs', import.meta.url)),
+        },
         {
           find: /^.*\/VPNavBarSearch\.vue$/,
           replacement: fileURLToPath(

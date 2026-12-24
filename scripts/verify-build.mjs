@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import MiniSearch from 'minisearch';
+import { normalizeSearchPage, orderedSearchResults, sidebarPageOrder } from '../docs/.vitepress/theme/searchOrder.mjs';
 import { JA_PAGES, loadAiContextEntries } from './generate-llms-txt.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -398,7 +399,7 @@ function deserializeVitePressFunctions(value) {
   return value;
 }
 
-function extractClientMiniSearchConfig(errors) {
+function extractClientSiteData(errors) {
   const indexHtmlPath = path.join(distDir, 'index.html');
   if (!fs.existsSync(indexHtmlPath)) {
     errors.push('Local search check failed: dist/index.html not found');
@@ -413,7 +414,7 @@ function extractClientMiniSearchConfig(errors) {
   try {
     const rawSiteData = JSON.parse(JSON.parse(match[1]));
     const siteData = deserializeVitePressFunctions(rawSiteData);
-    return siteData?.themeConfig?.search?.options?.miniSearch ?? {};
+    return siteData;
   } catch (err) {
     errors.push(
       `Local search check failed: client siteData deserialization threw ${err instanceof Error ? err.message : String(err)}`
@@ -425,89 +426,80 @@ function extractClientMiniSearchConfig(errors) {
 async function verifyLocalSearchIndex(errors) {
   const chunksDir = path.join(distDir, 'assets', 'chunks');
   if (!fs.existsSync(chunksDir)) {
-    errors.push(`Local search check failed: chunks directory not found at ${chunksDir}`);
+    errors.push('Local search check failed: missing chunks');
     return 'missing chunks';
   }
-
-  const indexFile = fs
-    .readdirSync(chunksDir)
-    .find((name) => name.startsWith('@localSearchIndexroot.') && name.endsWith('.js'));
-  if (!indexFile) {
-    errors.push('Local search check failed: @localSearchIndexroot.*.js not found');
-    return 'missing index';
-  }
-
-  const clientMiniSearch = extractClientMiniSearchConfig(errors);
-  const indexModule = await import(pathToFileURL(path.join(chunksDir, indexFile)).href);
-  const rawJson = indexModule?.default;
-  if (typeof rawJson !== 'string' || rawJson.length === 0) {
-    errors.push(`Local search check failed: invalid index payload in ${indexFile}`);
-    return 'invalid payload';
-  }
-
-  // VPLocalSearchBox.vue と同一のクライアント側オプション構築
-  let miniSearch;
-  try {
-    miniSearch = MiniSearch.loadJSON(rawJson, {
+  const siteData = extractClientSiteData(errors);
+  const clientMiniSearch = siteData?.themeConfig?.search?.options?.miniSearch ?? {};
+  const requiredPages = ['/', '/introduction', '/getting-started', '/concepts', '/scopes',
+    '/prefabs-and-molds', '/events', '/lifetimes-and-pooling', '/input-system', '/diagnostics',
+    '/errors', '/api-and-changelog', '/legacy'];
+  const counts = [];
+  for (const locale of ['root', 'en']) {
+    const prefix = locale === 'en' ? '/en' : '';
+    const expectedPages = requiredPages.map(p => prefix + (p === '/' ? (prefix ? '' : '/') : p));
+    const file = fs.readdirSync(chunksDir).find(name => name.startsWith('@localSearchIndex' + locale + '.') && name.endsWith('.js'));
+    if (!file) { errors.push('Missing search index for ' + locale); continue; }
+    const raw = (await import(pathToFileURL(path.join(chunksDir, file)).href)).default;
+    const index = MiniSearch.loadJSON(raw, {
       fields: ['title', 'titles', 'text'],
       storeFields: ['title', 'titles'],
-      searchOptions: {
-        fuzzy: 0.2,
-        prefix: true,
-        boost: { title: 4, text: 2, titles: 1 },
-        ...(clientMiniSearch?.searchOptions ?? {}),
-      },
-      ...(clientMiniSearch?.options ?? {}),
+      searchOptions: { fuzzy: 0.2, prefix: true, boost: { title: 4, text: 2, titles: 1 }, ...clientMiniSearch.searchOptions },
+      ...clientMiniSearch.options,
     });
-  } catch (err) {
-    errors.push(
-      `Local search check failed: MiniSearch.loadJSON threw ${err instanceof Error ? err.message : String(err)}`
-    );
-    return 'load error';
+    const sidebar = siteData.locales?.[locale]?.themeConfig?.sidebar ?? siteData.themeConfig?.sidebar;
+    const ranks = sidebarPageOrder(sidebar, BASE_PREFIX);
+    if (JSON.stringify([...ranks.keys()]) !== JSON.stringify(expectedPages)) {
+      errors.push('Unexpected sidebar order for ' + locale + ': ' + JSON.stringify([...ranks.keys()]));
+    }
+    const allIds = Object.values(JSON.parse(raw).documentIds);
+    const byPage = Map.groupBy(allIds, id => normalizeSearchPage(id, BASE_PREFIX));
+    // Every documentation page (not only the early sections) must have index entries.
+    for (const page of expectedPages) {
+      const ids = byPage.get(page);
+      if (!ids?.length) { errors.push('Search index excludes page ' + page); continue; }
+      const target = resolveDistTarget(page === '/en' ? 'en/' : page);
+      if (!target) { errors.push('No HTML for indexed page ' + page); continue; }
+      const html = fs.readFileSync(target, 'utf8');
+      const headings = [...html.matchAll(/<h[1-6]\b[^>]*\bid="([^"]+)"/gi)].map(m => m[1]);
+      let last = -1;
+      for (const id of ids) {
+        const fragment = id.split('#')[1];
+        if (!fragment) continue;
+        let decoded = fragment;
+        try { decoded = decodeURIComponent(fragment); } catch {}
+        const next = headings.findIndex(h => h === decoded || h === fragment);
+        if (next < 0 || next <= last) errors.push('Search section not in document order: ' + id);
+        last = next;
+      }
+    }
+    const queries = [
+      ['Mold', ['/concepts', '/prefabs-and-molds']],
+      ['PooledFactory', ['/prefabs-and-molds']],
+      ['Input System', ['/input-system']],
+      ['MoldBaker', ['/diagnostics']],
+      ['SPELS0097', ['/errors']],
+      ['Profiler', ['/api-and-changelog']],
+      ['Legacy', ['/legacy']],
+    ];
+    if (locale === 'root') queries.push(['寿命', ['/concepts', '/lifetimes-and-pooling']],
+      ['プーリング', ['/lifetimes-and-pooling']], ['プーリング'.normalize('NFD'), ['/lifetimes-and-pooling']]);
+    for (const [query, paths] of queries) {
+      const rawHits = index.search(query);
+      const hits = orderedSearchResults(index, query, sidebar, BASE_PREFIX);
+      if (hits.length !== rawHits.length) errors.push('Truncated search results: ' + locale + ' ' + query);
+      if (!hits.some(h => paths.some(p => normalizeSearchPage(h.id, BASE_PREFIX) === prefix + p))) {
+        errors.push('Search does not reach expected page: ' + locale + ' ' + query + ' ' + paths.join(','));
+      }
+      const positions = hits.map(h => ranks.get(normalizeSearchPage(h.id, BASE_PREFIX)) ?? Infinity);
+      if (positions.some((r, i) => i > 0 && positions[i - 1] > r)) errors.push('Search is not in sidebar order: ' + query);
+      if (query === 'Mold') {
+        if (hits.length <= 16) errors.push('Mold should exercise >16 results for ' + locale);
+        counts.push(locale + ': ' + byPage.size + ' pages, Mold ' + hits.length + ' results');
+      }
+    }
   }
-
-  const requiredQueries = [
-    { query: 'Mold', expectedPaths: [`${BASE_PREFIX}concepts`, `${BASE_PREFIX}prefabs-and-molds`] },
-    { query: 'PooledFactory', expectedPaths: [`${BASE_PREFIX}prefabs-and-molds`] },
-    { query: '寿命', expectedPaths: [`${BASE_PREFIX}concepts`, `${BASE_PREFIX}lifetimes-and-pooling`] },
-    { query: 'プーリング', expectedPaths: [`${BASE_PREFIX}lifetimes-and-pooling`] },
-    { query: 'プーリング'.normalize('NFD'), expectedPaths: [`${BASE_PREFIX}lifetimes-and-pooling`] },
-  ];
-
-  const counts = [];
-  for (const { query, expectedPaths } of requiredQueries) {
-    let hits;
-    try {
-      hits = miniSearch.search(query);
-    } catch (err) {
-      errors.push(
-        `Local search query '${query}' threw runtime error (check _vp-fn_ self-containment): ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-      continue;
-    }
-
-    counts.push(`${query}:${hits.length}`);
-    if (hits.length === 0) {
-      errors.push(`Local search query '${query}' returned 0 results`);
-      continue;
-    }
-
-    const matchedExpected = hits.some((hit) =>
-      expectedPaths.some((prefix) => hit.id === prefix || hit.id.startsWith(`${prefix}#`))
-    );
-    if (!matchedExpected) {
-      errors.push(
-        `Local search query '${query}' did not match any expected page (${expectedPaths.join(', ')}); top hits: ${hits
-          .slice(0, 3)
-          .map((h) => h.id)
-          .join(', ')}`
-      );
-    }
-  }
-
-  return counts.slice(0, 4).join(', ');
+  return counts.join('; ');
 }
 
 main().catch((err) => {
