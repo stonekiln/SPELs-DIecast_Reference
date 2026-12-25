@@ -177,7 +177,7 @@ export default defineConfig({
       description:
         'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク (1.1+)',
       themeConfig: {
-        nav: referenceNavigation('ja'),
+        nav: referenceNavigation('ja', 'header'),
         sidebar: referenceNavigation('ja'),
         outline: {
           level: [2, 3],
@@ -207,7 +207,7 @@ export default defineConfig({
       description:
         'Scoped DI, Pre-Baked Mold Prefabs, Typed Event Communication, and Lifecycle Pooling Framework for Unity 6 (6000.3+)',
       themeConfig: {
-        nav: referenceNavigation('en'),
+        nav: referenceNavigation('en', 'header'),
         sidebar: referenceNavigation('en'),
         outline: {
           level: [2, 3],

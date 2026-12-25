@@ -480,16 +480,20 @@ async function verifyLocalSearchIndex(errors) {
     });
     const sidebar = siteData.locales?.[locale]?.themeConfig?.sidebar ?? siteData.themeConfig?.sidebar;
     const nav = siteData.locales?.[locale]?.themeConfig?.nav ?? siteData.themeConfig?.nav;
-    // A navigation group must be identical in both placements, so titles and
-    // ordering cannot drift between header, sidebar, search and footer.
-    if (JSON.stringify(nav) !== JSON.stringify(sidebar)) {
+    // Group headings may be shortened in the header; page labels, routes and
+    // group membership must still match exactly.
+    if (JSON.stringify(nav?.map(group => group.items)) !== JSON.stringify(sidebar?.map(group => group.items))) {
       errors.push('Header/sidebar navigation differs for ' + locale);
     }
     const items = sidebar?.flatMap(group => group.items ?? []) ?? [];
     const expectedGroups = locale === 'en'
       ? ['Introduction', 'The Four Pillars (SPEL)', 'Integrations', 'Validation & Reference']
       : ['はじめに', '4つの機能群（SPEL）', '拡張連携', '検証・リファレンス'];
-    if (JSON.stringify(sidebar?.map(group => group.text)) !== JSON.stringify(expectedGroups)
+    const expectedHeaderGroups = locale === 'en'
+      ? ['Introduction', 'The Four Pillars', 'Integrations', 'Reference']
+      : ['はじめに', '4つの機能群', '拡張連携', 'リファレンス'];
+    if (JSON.stringify(nav?.map(group => group.text)) !== JSON.stringify(expectedHeaderGroups)
+      || JSON.stringify(sidebar?.map(group => group.text)) !== JSON.stringify(expectedGroups)
       || JSON.stringify(sidebar?.map(group => group.items?.length)) !== JSON.stringify([4, 4, 1, 4])) {
       errors.push('Unexpected navigation grouping for ' + locale);
     }

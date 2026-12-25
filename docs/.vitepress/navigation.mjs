@@ -12,6 +12,7 @@ const groups = [
   },
   {
     ja: '4つの機能群（SPEL）', en: 'The Four Pillars (SPEL)',
+    headerJa: '4つの機能群', headerEn: 'The Four Pillars',
     pages: [
       ['/scopes', 'Scopes & Ownership', 'Scopes & Ownership'],
       ['/prefabs-and-molds', 'Prefabs, Molds & Preview', 'Prefabs, Molds & Preview'],
@@ -28,6 +29,7 @@ const groups = [
   },
   {
     ja: '検証・リファレンス', en: 'Validation & Reference',
+    headerJa: 'リファレンス', headerEn: 'Reference',
     pages: [
       ['/diagnostics', 'Diagnostics & Guards', 'Diagnostics & Guards'],
       ['/errors', 'Error Reference（エラー解説）', 'Error Reference'],
@@ -37,10 +39,12 @@ const groups = [
   },
 ];
 
-export function referenceNavigation(locale) {
+export function referenceNavigation(locale, placement = 'sidebar') {
   const en = locale === 'en';
   return groups.map(group => ({
-    text: en ? group.en : group.ja,
+    text: placement === 'header'
+      ? (en ? group.headerEn ?? group.en : group.headerJa ?? group.ja)
+      : (en ? group.en : group.ja),
     items: group.pages.map(([route, jaLabel, enLabel]) => ({
       text: en ? enLabel : jaLabel,
       link: en ? '/en' + route : route,

@@ -37,6 +37,41 @@ try {
     assert(!overflow, 'Reference metadata overflows at mobile width');
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+  // Desktop collapse expands the content, survives reload and does not
+  // change the mobile drawer or route-derived navigation.
+  await page.goto(base + 'concepts');
+  const sidebar = page.locator('.VPSidebar');
+  const toggle = page.locator('.diecast-sidebar-toggle');
+  await toggle.waitFor({ state: 'visible' });
+  assert(await sidebar.isVisible());
+  const shownContent = await page.locator('.VPContent').evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
+  const searchBeforeToggle = await page.locator('.diecast-search-input').boundingBox();
+  await toggle.click();
+  await sidebar.waitFor({ state: 'hidden' });
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  const hiddenContent = await page.locator('.VPContent').evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
+  assert(hiddenContent < shownContent, 'Hidden sidebar must release its reserved layout width');
+  assert.equal(await page.locator('.VPDocFooter .pager-link').count(), 2);
+  assert((await page.locator('.diecast-search-input').boundingBox()).width >= 24);
+  assert(searchBeforeToggle.width >= 24);
+  await page.screenshot({ path: 'preview-screenshots/00-sidebar-hidden.png' });
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.classList.contains('diecast-sidebar-hidden'));
+  await sidebar.waitFor({ state: 'hidden' });
+  await page.goto(base + 'en/concepts');
+  await page.waitForFunction(() => document.documentElement.classList.contains('diecast-sidebar-hidden'));
+  assert.equal(await toggle.getAttribute('aria-label'), 'Show sidebar');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await toggle.isVisible(), false);
+  await page.locator('.VPLocalNav button.menu').click();
+  await page.locator('.VPSidebar.open').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.VPSidebar.open').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await toggle.click();
+  await sidebar.waitFor({ state: 'visible' });
+  await page.screenshot({ path: 'preview-screenshots/00-sidebar-shown.png' });
+
   await page.goto(base + 'concepts');
   const input = page.locator('.diecast-search-input');
   const count = page.locator('.diecast-search-count');
