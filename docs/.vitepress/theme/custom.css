@@ -260,3 +260,87 @@
   background-color: #93c5fd;
   color: #172554;
 }
+
+/* Desktop-only sidebar preference. Keep the configured sidebar in the theme
+ * so that search ordering, prev/next links and the mobile drawer are unchanged. */
+.diecast-sidebar-toggle {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .VPNavBar.has-sidebar .diecast-sidebar-toggle {
+    display: inline-flex;
+    /* Anchor to the same header inset in both sidebar states. The button lives
+     * outside the logo link, avoiding nested interactive elements. */
+    position: fixed;
+    left: max(8px, calc((100% - var(--vp-layout-max-width)) / 2 + 8px));
+    top: calc(var(--vp-layout-top-height, 0px) + (var(--vp-nav-height) - 34px) / 2);
+    width: 30px;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+    height: 34px;
+    border-radius: 6px;
+    color: var(--vp-c-text-2);
+    background: transparent;
+  }
+  .VPNavBar.has-sidebar .VPNavBarTitle .title {
+    padding-left: 12px;
+  }
+  .diecast-sidebar-toggle:hover {
+    color: var(--vp-c-brand-1);
+    background: var(--vp-c-bg-alt);
+  }
+  .diecast-sidebar-toggle:focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: -2px;
+  }
+  .diecast-sidebar-toggle svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  html.diecast-sidebar-hidden .VPSidebar {
+    display: none;
+  }
+  html.diecast-sidebar-hidden .VPNavBar.has-sidebar {
+    background-color: var(--vp-nav-bg-color);
+  }
+  html.diecast-sidebar-hidden .VPNavBar.has-sidebar .wrapper {
+    padding: 0 32px;
+  }
+  html.diecast-sidebar-hidden .VPNavBar.has-sidebar .container {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
+  }
+  html.diecast-sidebar-hidden .VPNavBar.has-sidebar .container > .title {
+    position: relative;
+    inset: auto;
+    padding: 0;
+    width: auto;
+  }
+  html.diecast-sidebar-hidden .VPNavBarTitle.has-sidebar .title {
+    border-bottom-color: transparent;
+  }
+  html.diecast-sidebar-hidden .VPNavBar.has-sidebar .content {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html.diecast-sidebar-hidden .VPNavBar.has-sidebar .divider {
+    padding-left: 0;
+  }
+  html.diecast-sidebar-hidden .VPContent.has-sidebar {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html.diecast-sidebar-hidden .VPDoc.has-sidebar .container {
+    max-width: 1280px;
+  }
+  html.diecast-sidebar-hidden .VPDoc.has-sidebar .content-container {
+    max-width: 940px;
+  }
+}
