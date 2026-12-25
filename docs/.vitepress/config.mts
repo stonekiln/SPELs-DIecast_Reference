@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitepress';
+import { referenceNavigation } from './navigation.mjs';
 
 const BASE = '/SPELs-DIecast_Reference/';
 const SITE_ORIGIN = 'https://stonekiln.github.io';
@@ -176,61 +177,8 @@ export default defineConfig({
       description:
         'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク (1.1+)',
       themeConfig: {
-        nav: [
-          { text: '概要', link: '/' },
-          { text: 'はじめに', link: '/introduction' },
-          { text: '導入', link: '/getting-started' },
-          { text: '概念', link: '/concepts' },
-          {
-            text: '機能ガイド',
-            items: [
-              { text: 'Scopes & Ownership', link: '/scopes' },
-              { text: 'Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
-              { text: 'Events & EventHub', link: '/events' },
-              { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
-              { text: 'Input System Integration', link: '/input-system' },
-            ],
-          },
-          {
-            text: 'リファレンス',
-            items: [
-              { text: '診断・ガード（Diagnostics）', link: '/diagnostics' },
-              { text: 'エラー解説（Error Reference）', link: '/errors' },
-              { text: 'API・移行（Public API）', link: '/api-and-changelog' },
-              { text: 'Legacy（1.0.0 より前）', link: '/legacy' },
-            ],
-          },
-        ],
-        sidebar: [
-          {
-            text: 'はじめに',
-            items: [
-              { text: 'Overview（全体像）', link: '/' },
-              { text: 'はじめに（事前知識と設計思想）', link: '/introduction' },
-              { text: 'Getting Started（導入手順）', link: '/getting-started' },
-              { text: 'Core Concepts（中核概念）', link: '/concepts' },
-            ],
-          },
-          {
-            text: '4つの機能群（SPEL）',
-            items: [
-              { text: 'Scopes & Ownership', link: '/scopes' },
-              { text: 'Prefabs, Molds & Preview', link: '/prefabs-and-molds' },
-              { text: 'Events & EventHub', link: '/events' },
-              { text: 'Lifetimes & Pooling', link: '/lifetimes-and-pooling' },
-            ],
-          },
-          {
-            text: '拡張連携・検証・リファレンス',
-            items: [
-              { text: 'Input System Integration', link: '/input-system' },
-              { text: 'Diagnostics & Guards', link: '/diagnostics' },
-              { text: 'Error Reference（エラー解説）', link: '/errors' },
-              { text: 'Public API & Migration', link: '/api-and-changelog' },
-              { text: 'Legacy（1.0.0 より前）', link: '/legacy' },
-            ],
-          },
-        ],
+        nav: referenceNavigation('ja'),
+        sidebar: referenceNavigation('ja'),
         outline: {
           level: [2, 3],
           label: 'このページの目次',
@@ -259,61 +207,8 @@ export default defineConfig({
       description:
         'Scoped DI, Pre-Baked Mold Prefabs, Typed Event Communication, and Lifecycle Pooling Framework for Unity 6 (6000.3+)',
       themeConfig: {
-        nav: [
-          { text: 'Overview', link: '/en/' },
-          { text: 'Introduction', link: '/en/introduction' },
-          { text: 'Install', link: '/en/getting-started' },
-          { text: 'Concepts', link: '/en/concepts' },
-          {
-            text: 'Feature Guides',
-            items: [
-              { text: 'Scopes & Ownership', link: '/en/scopes' },
-              { text: 'Prefabs, Molds & Preview', link: '/en/prefabs-and-molds' },
-              { text: 'Events & EventHub', link: '/en/events' },
-              { text: 'Lifetimes & Pooling', link: '/en/lifetimes-and-pooling' },
-              { text: 'Input System Integration', link: '/en/input-system' },
-            ],
-          },
-          {
-            text: 'Reference',
-            items: [
-              { text: 'Diagnostics & Guards', link: '/en/diagnostics' },
-              { text: 'Error Reference', link: '/en/errors' },
-              { text: 'Public API & Migration', link: '/en/api-and-changelog' },
-              { text: 'Legacy (before 1.0.0)', link: '/en/legacy' },
-            ],
-          },
-        ],
-        sidebar: [
-          {
-            text: 'Getting Started',
-            items: [
-              { text: 'Overview', link: '/en/' },
-              { text: 'Introduction (Background and Design Idea)', link: '/en/introduction' },
-              { text: 'Getting Started (Install and Sample)', link: '/en/getting-started' },
-              { text: 'Core Concepts', link: '/en/concepts' },
-            ],
-          },
-          {
-            text: 'The Four Pillars (SPEL)',
-            items: [
-              { text: 'Scopes & Ownership', link: '/en/scopes' },
-              { text: 'Prefabs, Molds & Preview', link: '/en/prefabs-and-molds' },
-              { text: 'Events & EventHub', link: '/en/events' },
-              { text: 'Lifetimes & Pooling', link: '/en/lifetimes-and-pooling' },
-            ],
-          },
-          {
-            text: 'Integration, Validation, Reference',
-            items: [
-              { text: 'Input System Integration', link: '/en/input-system' },
-              { text: 'Diagnostics & Guards', link: '/en/diagnostics' },
-              { text: 'Error Reference', link: '/en/errors' },
-              { text: 'Public API & Migration', link: '/en/api-and-changelog' },
-              { text: 'Legacy (before 1.0.0)', link: '/en/legacy' },
-            ],
-          },
-        ],
+        nav: referenceNavigation('en'),
+        sidebar: referenceNavigation('en'),
         outline: {
           level: [2, 3],
           label: 'On this page',
