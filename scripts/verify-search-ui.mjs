@@ -42,13 +42,22 @@ try {
   await page.goto(base + 'concepts');
   const sidebar = page.locator('.VPSidebar');
   const toggle = page.locator('.diecast-sidebar-toggle');
+  const logo = page.locator('.VPNavBarTitle .logo');
   await toggle.waitFor({ state: 'visible' });
   assert(await sidebar.isVisible());
   const shownContent = await page.locator('.VPContent').evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
   const searchBeforeToggle = await page.locator('.diecast-search-input').boundingBox();
+  const toggleBefore = await toggle.boundingBox();
+  const logoBefore = await logo.boundingBox();
+  assert(toggleBefore.x + toggleBefore.width <= logoBefore.x, 'Sidebar toggle must be left of the logo');
   await toggle.click();
   await sidebar.waitFor({ state: 'hidden' });
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  const toggleAfter = await toggle.boundingBox();
+  const logoAfter = await logo.boundingBox();
+  assert(Math.abs(toggleBefore.x - toggleAfter.x) <= 1 && Math.abs(toggleBefore.y - toggleAfter.y) <= 1,
+    'Sidebar toggle must stay at the same position');
+  assert(toggleAfter.x + toggleAfter.width <= logoAfter.x, 'Hidden-sidebar toggle must be left of the logo');
   const hiddenContent = await page.locator('.VPContent').evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
   assert(hiddenContent < shownContent, 'Hidden sidebar must release its reserved layout width');
   assert.equal(await page.locator('.VPDocFooter .pager-link').count(), 2);

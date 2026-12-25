@@ -270,13 +270,22 @@
 @media (min-width: 960px) {
   .VPNavBar.has-sidebar .diecast-sidebar-toggle {
     display: inline-flex;
+    /* Anchor to the same header inset in both sidebar states. The button lives
+     * outside the logo link, avoiding nested interactive elements. */
+    position: fixed;
+    left: max(8px, calc((100% - var(--vp-layout-max-width)) / 2 + 8px));
+    top: calc(var(--vp-layout-top-height, 0px) + (var(--vp-nav-height) - 34px) / 2);
+    width: 30px;
     align-items: center;
     justify-content: center;
-    flex: 0 0 30px;
+    z-index: 1;
     height: 34px;
     border-radius: 6px;
     color: var(--vp-c-text-2);
     background: transparent;
+  }
+  .VPNavBar.has-sidebar .VPNavBarTitle .title {
+    padding-left: 12px;
   }
   .diecast-sidebar-toggle:hover {
     color: var(--vp-c-brand-1);
