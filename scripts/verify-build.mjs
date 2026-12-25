@@ -479,6 +479,39 @@ async function verifyLocalSearchIndex(errors) {
       ...clientMiniSearch.options,
     });
     const sidebar = siteData.locales?.[locale]?.themeConfig?.sidebar ?? siteData.themeConfig?.sidebar;
+    const nav = siteData.locales?.[locale]?.themeConfig?.nav ?? siteData.themeConfig?.nav;
+    // A navigation group must be identical in both placements, so titles and
+    // ordering cannot drift between header, sidebar, search and footer.
+    if (JSON.stringify(nav) !== JSON.stringify(sidebar)) {
+      errors.push('Header/sidebar navigation differs for ' + locale);
+    }
+    const items = sidebar?.flatMap(group => group.items ?? []) ?? [];
+    const expectedGroups = locale === 'en'
+      ? ['Introduction', 'The Four Pillars (SPEL)', 'Integrations', 'Validation & Reference']
+      : ['はじめに', '4つの機能群（SPEL）', '拡張連携', '検証・リファレンス'];
+    if (JSON.stringify(sidebar?.map(group => group.text)) !== JSON.stringify(expectedGroups)
+      || JSON.stringify(sidebar?.map(group => group.items?.length)) !== JSON.stringify([4, 4, 1, 4])) {
+      errors.push('Unexpected navigation grouping for ' + locale);
+    }
+    for (const [i, item] of items.entries()) {
+      const target = resolveDistTarget(item.link);
+      if (!target) continue; // Required output and link checks report missing files.
+      const html = fs.readFileSync(target, 'utf8');
+      for (const [direction, adjacent] of [['prev', items[i - 1]], ['next', items[i + 1]]]) {
+        const link = [...html.matchAll(/<a\b([^>]*\bclass="[^"]*\bpager-link\b[^"]*"[^>]*)>([\s\S]*?)<\/a>/g)]
+          .find(match => new RegExp('\\bclass="[^"]*\\b' + direction + '\\b').test(match[1]));
+        const expectedHref = adjacent ? BASE_PREFIX + adjacent.link.replace(/^\//, '') : undefined;
+        const href = link?.[1].match(/\bhref="([^"]+)"/)?.[1];
+        const title = link?.[2].match(/<span[^>]*\bclass="title"[^>]*>([\s\S]*?)<\/span>/)?.[1]
+          ?.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+        // Root paths may be canonicalized without a trailing slash.
+        if (Boolean(link) !== Boolean(adjacent)
+          || (adjacent && (normalizeSearchPage(href ?? '/', BASE_PREFIX) !== normalizeSearchPage(expectedHref, BASE_PREFIX)
+            || title !== adjacent.text))) {
+          errors.push('Footer ' + direction + ' link differs from sidebar for ' + item.link);
+        }
+      }
+    }
     const ranks = sidebarPageOrder(sidebar, BASE_PREFIX);
     if (JSON.stringify([...ranks.keys()]) !== JSON.stringify(expectedPages)) {
       errors.push('Unexpected sidebar order for ' + locale + ': ' + JSON.stringify([...ranks.keys()]));
