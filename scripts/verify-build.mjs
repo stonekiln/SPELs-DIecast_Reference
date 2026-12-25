@@ -233,7 +233,7 @@ async function main() {
 
   const mdFiles = walkFiles(docsDir, '.md');
   for (const mdFile of mdFiles) {
-    const relMd = path.relative(docsDir, mdFile);
+    const relMd = path.relative(docsDir, mdFile).split(path.sep).join('/');
     const content = fs.readFileSync(mdFile, 'utf8');
 
     for (const bad of extraForbiddenWords) {
