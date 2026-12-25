@@ -6,7 +6,7 @@ const BASE = '/SPELs-DIecast_Reference/';
 const SITE_ORIGIN = 'https://stonekiln.github.io';
 
 // Keep the stock VitePress Details dialog and its UX, replacing only its
-// hard-coded top-16 score ordering. Fail explicitly if upstream changes the
+// hard-coded top-16 score ordering with the header's selected full ordering. Fail explicitly if upstream changes the
 // targeted implementation rather than silently reintroducing the limit.
 const detailSearchLimits = /results\.value\s*=\s*index\s*\.search\(filterTextValue\)\s*\.slice\(0,\s*16\)/;
 
@@ -24,12 +24,14 @@ export default defineConfig({
       enforce: 'pre',
       transform(code, id) {
         if (!id.replace(/\\/g, '/').endsWith('/VPLocalSearchBox.vue')) return;
-        if (!detailSearchLimits.test(code) || !code.includes('<script lang="ts" setup>')) {
+        if (!detailSearchLimits.test(code) || !code.includes('<script lang="ts" setup>') || !code.includes('() => [searchIndex.value, filterText.value, showDetailedList.value] as const') || !code.includes('async ([index, filterTextValue, showDetailedListValue], old, onCleanup) =>')) {
           throw new Error('VitePress local search changed: update the ordered Details integration.');
         }
         return code
-          .replace('<script lang="ts" setup>', '<script lang="ts" setup>\nimport { orderedSearchResults } from "@diecastSearchOrder"')
-          .replace(detailSearchLimits, 'results.value = orderedSearchResults(index, filterTextValue, theme.value.sidebar, vitePressData.site.value.base)');
+          .replace('<script lang="ts" setup>', '<script lang="ts" setup>\nimport { orderedSearchResults } from "@diecastSearchOrder"\nconst diecastProps = defineProps<{ searchOrder?: "page" | "relevance" }>()')
+          .replace('() => [searchIndex.value, filterText.value, showDetailedList.value] as const', '() => [searchIndex.value, filterText.value, showDetailedList.value, diecastProps.searchOrder] as const')
+          .replace('async ([index, filterTextValue, showDetailedListValue], old, onCleanup) =>', 'async ([index, filterTextValue, showDetailedListValue, sortOrder], old, onCleanup) =>')
+          .replace(detailSearchLimits, 'results.value = orderedSearchResults(index, filterTextValue, theme.value.sidebar, vitePressData.site.value.base, sortOrder)');
       },
     }],
     resolve: {

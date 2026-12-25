@@ -128,6 +128,36 @@ try {
   await page.waitForURL(first);
   await page.waitForFunction(() => CSS.highlights.get('diecast-search-active')?.size > 0);
   await page.screenshot({ path: 'preview-screenshots/02-result.png' });
+  // Switching order keeps the selected section, full result set and query.
+  const sort = page.locator('.diecast-search-sort');
+  assert.equal(await sort.getAttribute('data-order'), 'page');
+  await sort.click();
+  assert.equal(await sort.getAttribute('data-order'), 'relevance');
+  assert.equal(page.url(), first);
+  assert.equal(await input.inputValue(), 'Mold');
+  await details.click();
+  await fullModal.waitFor();
+  await page.waitForFunction(n => document.querySelectorAll('.VPLocalSearchBox a.result').length === n, total);
+  const relevantUrls = await fullModal.locator('a.result').evaluateAll(links => links.map(a => a.href));
+  assert.deepEqual([...relevantUrls].sort(), [...orderedUrls].sort());
+  assert.notDeepEqual(relevantUrls, orderedUrls);
+  await page.keyboard.press('Escape');
+  await fullModal.waitFor({ state: 'hidden' });
+  const relevancePosition = relevantUrls.indexOf(first);
+  assert.equal(await count.textContent(), (relevancePosition + 1) + '/' + total);
+  await next.click();
+  await page.waitForURL(relevantUrls[(relevancePosition + 1) % total]);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('.diecast-search-sort').dataset.order === 'relevance');
+  await page.goto(base + 'en/concepts');
+  await page.waitForFunction(() => document.querySelector('.diecast-search-sort').dataset.order === 'relevance');
+  assert((await sort.getAttribute('aria-label')).includes('Relevance'));
+  await sort.click();
+  await page.goto(base + 'concepts');
+  await page.waitForFunction(() => document.querySelector('.diecast-search-sort').dataset.order === 'page');
+  await input.fill('Mold');
+  await next.click();
+  await page.waitForFunction(() => CSS.highlights.get('diecast-search-active')?.size > 0);
   // Verify native ranges paint in both light and dark mode.
   await page.evaluate(() => document.documentElement.classList.add('dark'));
   await page.screenshot({ path: 'preview-screenshots/02-result-dark.png' });

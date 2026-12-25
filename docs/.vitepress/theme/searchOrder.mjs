@@ -29,9 +29,11 @@ export function sidebarPageOrder(sidebar, base = '/') {
   return ranks;
 }
 
-export function orderedSearchResults(index, query, sidebar, base = '/') {
+export function orderedSearchResults(index, query, sidebar, base = '/', order = 'page') {
   if (!query.trim()) return [];
   const hits = index.search(query);
+  // MiniSearch already returns all matches in descending relevance score.
+  if (order === 'relevance') return hits;
   let sectionRanks = documentRanks.get(index);
   if (!sectionRanks) {
     // Cache once per loaded locale index, not once per keystroke.
