@@ -6,8 +6,60 @@ const BASE = '/SPELs-DIecast_Reference/';
 const SITE_ORIGIN = 'https://stonekiln.github.io';
 
 // Keep the stock VitePress Details dialog and its UX, replacing only its
-// hard-coded top-16 score ordering. Fail explicitly if upstream changes the
+// hard-coded top-16 score ordering with the selected full ordering and add a sort control inside Details. Fail explicitly if upstream changes the
 // targeted implementation rather than silently reintroducing the limit.
+const detailSortAnchor = '        </form>\n\n        <ul';
+const detailSortControl = `        </form>
+
+        <div class="diecast-detail-sort" role="group" :aria-label="localeIndex === 'root' ? '検索順' : 'Search order'">
+          <span class="diecast-detail-sort-label">{{ localeIndex === 'root' ? '検索順' : 'Search order' }}</span>
+          <div class="diecast-detail-sort-options">
+            <button type="button" data-order="page" :aria-pressed="diecastProps.searchOrder !== 'relevance'"
+              @click="emit('update:searchOrder', 'page')">{{ localeIndex === 'root' ? 'ページ順' : 'Page order' }}</button>
+            <button type="button" data-order="relevance" :aria-pressed="diecastProps.searchOrder === 'relevance'"
+              @click="emit('update:searchOrder', 'relevance')">{{ localeIndex === 'root' ? '関連度順' : 'Relevance' }}</button>
+          </div>
+        </div>
+
+        <ul`;
+const detailSortStyles = `<style scoped>
+.diecast-detail-sort {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}
+.diecast-detail-sort-options {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  background: var(--vp-c-bg-alt);
+}
+.diecast-detail-sort-options button {
+  border-radius: 4px;
+  padding: 4px 12px;
+  color: var(--vp-c-text-2);
+  white-space: nowrap;
+}
+.diecast-detail-sort-options button[aria-pressed="true"] {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+.diecast-detail-sort-options button:hover {
+  color: var(--vp-c-brand-1);
+}
+.diecast-detail-sort-options button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}
+</style>
+<style scoped>`;
 const detailSearchLimits = /results\.value\s*=\s*index\s*\.search\(filterTextValue\)\s*\.slice\(0,\s*16\)/;
 
 
@@ -24,12 +76,17 @@ export default defineConfig({
       enforce: 'pre',
       transform(code, id) {
         if (!id.replace(/\\/g, '/').endsWith('/VPLocalSearchBox.vue')) return;
-        if (!detailSearchLimits.test(code) || !code.includes('<script lang="ts" setup>')) {
+        if (!detailSearchLimits.test(code) || !code.includes(detailSortAnchor) || !code.includes("  (e: 'close'): void") || !code.includes('<style scoped>') || !code.includes('<script lang="ts" setup>') || !code.includes('() => [searchIndex.value, filterText.value, showDetailedList.value] as const') || !code.includes('async ([index, filterTextValue, showDetailedListValue], old, onCleanup) =>')) {
           throw new Error('VitePress local search changed: update the ordered Details integration.');
         }
         return code
-          .replace('<script lang="ts" setup>', '<script lang="ts" setup>\nimport { orderedSearchResults } from "@diecastSearchOrder"')
-          .replace(detailSearchLimits, 'results.value = orderedSearchResults(index, filterTextValue, theme.value.sidebar, vitePressData.site.value.base)');
+          .replace('<script lang="ts" setup>', '<script lang="ts" setup>\nimport { orderedSearchResults } from "@diecastSearchOrder"\nconst diecastProps = defineProps<{ searchOrder?: "page" | "relevance" }>()')
+          .replace('() => [searchIndex.value, filterText.value, showDetailedList.value] as const', '() => [searchIndex.value, filterText.value, showDetailedList.value, diecastProps.searchOrder] as const')
+          .replace('async ([index, filterTextValue, showDetailedListValue], old, onCleanup) =>', 'async ([index, filterTextValue, showDetailedListValue, sortOrder], old, onCleanup) =>')
+          .replace("  (e: 'close'): void", "  (e: 'close'): void\n  (e: 'update:searchOrder', value: 'page' | 'relevance'): void")
+          .replace(detailSortAnchor, detailSortControl)
+          .replace('<style scoped>', detailSortStyles)
+          .replace(detailSearchLimits, 'results.value = orderedSearchResults(index, filterTextValue, theme.value.sidebar, vitePressData.site.value.base, sortOrder)');
       },
     }],
     resolve: {

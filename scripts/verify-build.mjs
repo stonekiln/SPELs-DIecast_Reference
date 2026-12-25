@@ -555,6 +555,12 @@ async function verifyLocalSearchIndex(errors) {
     for (const [query, paths] of queries) {
       const rawHits = index.search(query);
       const hits = orderedSearchResults(index, query, sidebar, BASE_PREFIX);
+      const relevance = orderedSearchResults(index, query, sidebar, BASE_PREFIX, 'relevance');
+      const pageExplicit = orderedSearchResults(index, query, sidebar, BASE_PREFIX, 'page');
+      if (JSON.stringify(relevance.map(h => h.id)) !== JSON.stringify(rawHits.map(h => h.id)) ||
+          relevance.some((h, i) => i > 0 && relevance[i - 1].score < h.score)) errors.push('Relevance order differs from MiniSearch: ' + locale + ' ' + query);
+      if (JSON.stringify(pageExplicit.map(h => h.id)) !== JSON.stringify(hits.map(h => h.id)) ||
+          JSON.stringify(hits.map(h => h.id).sort()) !== JSON.stringify(relevance.map(h => h.id).sort())) errors.push('Search order changed result set: ' + locale + ' ' + query);
       if (hits.length !== rawHits.length) errors.push('Truncated search results: ' + locale + ' ' + query);
       if (!hits.some(h => paths.some(p => normalizeSearchPage(h.id, BASE_PREFIX) === prefix + p))) {
         errors.push('Search does not reach expected page: ' + locale + ' ' + query + ' ' + paths.join(','));

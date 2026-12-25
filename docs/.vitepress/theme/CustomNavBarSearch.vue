@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, markRaw, onMounted, onBeforeUnmount, nextTick, ref, shallowRef, watch } from 'vue';
 import { useData, useRouter } from 'vitepress';
-import { useSessionStorage } from '@vueuse/core';
+import { useLocalStorage, useSessionStorage } from '@vueuse/core';
 import MiniSearch, { type SearchResult } from 'minisearch';
 import localSearchIndex from '@localSearchIndex';
 import { clearSearchHighlight, updateSearchHighlight } from './searchHighlight';
@@ -17,6 +17,8 @@ const showSearch = ref(false);
 const detailsButton = ref<HTMLButtonElement>();
 // Same session key as VitePress's own local search dialog.
 const query = useSessionStorage('vitepress:local-search-filter', '');
+const storedOrder = useLocalStorage('diecast:search-order', 'page', { initOnMounted: true });
+const searchOrder = computed(() => storedOrder.value === 'relevance' ? 'relevance' : 'page');
 const index = shallowRef<MiniSearch>();
 const loading = ref(false);
 const failed = ref(false);
@@ -45,7 +47,7 @@ onBeforeUnmount(() => {
 });
 
 // Use the same locale index and matching configuration as VPLocalSearchBox.
-// Navigation and Details share the same full, sidebar-ordered hit list.
+// Navigation and Details share the same full hit list in the order selected in Details.
 watch([mounted, localeIndex], async ([ready, locale], _, onCleanup) => {
   if (!ready) return;
   let stale = false;
@@ -77,7 +79,7 @@ watch([mounted, localeIndex], async ([ready, locale], _, onCleanup) => {
 
 const results = computed<SearchResult[]>(() =>
   query.value.trim() && index.value
-    ? orderedSearchResults(index.value, query.value, theme.value.sidebar, site.value.base)
+    ? orderedSearchResults(index.value, query.value, theme.value.sidebar, site.value.base, searchOrder.value)
     : []);
 const selected = computed(() => results.value.findIndex(r => r.id === selectedId.value));
 const count = computed(() => query.value.trim()
@@ -161,7 +163,8 @@ function closeSearch() {
 
 <template>
   <div class="VPNavBarSearch">
-    <VPLocalSearchBox v-if="mounted && showSearch" @close="closeSearch" />
+    <VPLocalSearchBox v-if="mounted && showSearch" :search-order="searchOrder"
+      @update:search-order="storedOrder = $event" @close="closeSearch" />
     <div id="local-search" role="search" class="diecast-search-bar">
       <svg class="diecast-search-icon" viewBox="0 0 20 20" aria-hidden="true">
         <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
