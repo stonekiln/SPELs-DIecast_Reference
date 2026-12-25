@@ -19,9 +19,6 @@ const detailsButton = ref<HTMLButtonElement>();
 const query = useSessionStorage('vitepress:local-search-filter', '');
 const storedOrder = useLocalStorage('diecast:search-order', 'page', { initOnMounted: true });
 const searchOrder = computed(() => storedOrder.value === 'relevance' ? 'relevance' : 'page');
-function toggleSearchOrder() {
-  storedOrder.value = searchOrder.value === 'page' ? 'relevance' : 'page';
-}
 const index = shallowRef<MiniSearch>();
 const loading = ref(false);
 const failed = ref(false);
@@ -32,17 +29,11 @@ const labels = computed(() => ja.value ? {
   search: '検索', previous: '前の検索結果', next: '次の検索結果',
   details: '詳細', detailLabel: '詳細検索を開く', loading: '検索中',
   failed: '検索を読み込めませんでした', empty: '該当なし',
-  pageOrder: 'ページ順', relevanceOrder: '関連度順', sort: '検索順', switchOrder: '切替',
 } : {
   search: 'Search', previous: 'Previous result', next: 'Next result',
   details: 'Details', detailLabel: 'Open detailed search', loading: 'Searching',
   failed: 'Could not load search', empty: 'No results',
-  pageOrder: 'Page order', relevanceOrder: 'Relevance', sort: 'Search order', switchOrder: 'Switch to',
 });
-
-const orderLabel = computed(() => searchOrder.value === 'page' ? labels.value.pageOrder : labels.value.relevanceOrder);
-const otherOrderLabel = computed(() => searchOrder.value === 'page' ? labels.value.relevanceOrder : labels.value.pageOrder);
-const orderTitle = computed(() => `${labels.value.sort}: ${orderLabel.value} (${labels.value.switchOrder}: ${otherOrderLabel.value})`);
 
 onMounted(() => {
   mounted.value = true;
@@ -56,7 +47,7 @@ onBeforeUnmount(() => {
 });
 
 // Use the same locale index and matching configuration as VPLocalSearchBox.
-// Navigation and Details share the same full hit list in the selected order.
+// Navigation and Details share the same full hit list in the order selected in Details.
 watch([mounted, localeIndex], async ([ready, locale], _, onCleanup) => {
   if (!ready) return;
   let stale = false;
@@ -172,7 +163,8 @@ function closeSearch() {
 
 <template>
   <div class="VPNavBarSearch">
-    <VPLocalSearchBox v-if="mounted && showSearch"  :search-order="searchOrder" @close="closeSearch" />
+    <VPLocalSearchBox v-if="mounted && showSearch" :search-order="searchOrder"
+      @update:search-order="storedOrder = $event" @close="closeSearch" />
     <div id="local-search" role="search" class="diecast-search-bar">
       <svg class="diecast-search-icon" viewBox="0 0 20 20" aria-hidden="true">
         <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
@@ -189,14 +181,6 @@ function closeSearch() {
       <button type="button" class="diecast-search-step" :disabled="disabled"
         :aria-label="labels.next" :title="labels.next" @click="step(1)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
-      </button>
-      <button type="button" class="diecast-search-sort" :aria-label="orderTitle" :title="orderTitle"
-        :aria-pressed="searchOrder === 'relevance'" :data-order="searchOrder" @click="toggleSearchOrder">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path v-if="searchOrder === 'page'" d="M3 3h3v3H3z M8 4.5h5 M3 8h3v3H3z M8 9.5h5" />
-          <path v-else d="M3 3h10 M3 7h7 M3 11h4" />
-        </svg>
-        <span>{{ orderLabel }}</span>
       </button>
       <button ref="detailsButton" type="button" class="diecast-search-details"
         :aria-label="labels.detailLabel" aria-haspopup="dialog" :aria-expanded="showSearch"
@@ -249,7 +233,7 @@ function closeSearch() {
   white-space: nowrap;
 }
 .diecast-search-count:empty { display: none; }
-.diecast-search-step, .diecast-search-details, .diecast-search-sort {
+.diecast-search-step, .diecast-search-details {
   flex: none;
   height: 28px;
   display: inline-flex;
@@ -260,7 +244,7 @@ function closeSearch() {
   color: var(--vp-c-text-1);
 }
 .diecast-search-step { width: 26px; }
-.diecast-search-step svg, .diecast-search-sort svg {
+.diecast-search-step svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -270,19 +254,12 @@ function closeSearch() {
   stroke-linejoin: round;
 }
 .diecast-search-details { padding: 0 5px; border-left: 1px solid var(--vp-c-divider); }
-.diecast-search-sort { gap: 3px; padding: 0 4px; }
-.diecast-search-sort span { white-space: nowrap; }
-.diecast-search-sort[aria-pressed="true"] { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
-@media (max-width: 1399px) {
-  .diecast-search-sort { width: 23px; padding: 0; }
-  .diecast-search-sort span { display: none; }
-}
 .diecast-search-step:disabled { opacity: .35; cursor: default; }
-.diecast-search-step:not(:disabled):hover, .diecast-search-details:hover, .diecast-search-sort:hover {
+.diecast-search-step:not(:disabled):hover, .diecast-search-details:hover {
   background: var(--vp-c-brand-soft);
   color: var(--vp-c-brand-1);
 }
-.diecast-search-step:focus-visible, .diecast-search-details:focus-visible, .diecast-search-sort:focus-visible {
+.diecast-search-step:focus-visible, .diecast-search-details:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;
 }
