@@ -138,6 +138,7 @@ The Japanese text of the old versions has been replaced by IDs as follows. If yo
 ### D. Errors About Play Mode, Player Builds, and Global Settings {#error-build}
 
 - [`SPELS0081`](/en/errors#spels0081) Reload Scene is disabled
+- [`SPELS0098`](/en/errors#spels0098) A Player that is not a Development Build was built with VContainer diagnostics on (warning)
 - [`SPELS0069`](/en/errors#spels0069) SPELs' Root is set in `VContainerSettings`
 - [`SPELS0074`](/en/errors#spels0074) The scene is unsaved
 - [`SPELS0080`](/en/errors#spels0080) The scene and the catalog do not match

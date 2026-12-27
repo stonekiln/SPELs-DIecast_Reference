@@ -106,6 +106,8 @@ They are recorded as `ProfilerCategory.Scripts` only in the Editor and in Develo
 
 ::: tip A note for measuring
 If VContainer's `EnableDiagnostics` is on, a stack trace is captured on every registration and resolution (it can be on in a Player build too). When you measure the processing time of SPELs-DIecast, **check with `EnableDiagnostics` both on and off**.
+
+Turn `EnableDiagnostics` off for builds you ship. In `1.1.4+`, building a Player that is not a Development Build with it on produces a warning ([`SPELS0098`](/en/errors#spels0098)). Your settings are not changed and the build continues.
 :::
 
 ---
@@ -118,6 +120,7 @@ From `1.0.0` on, we follow **SemVer** (a major version for a change that breaks 
 
 | Version | What to check or migrate | Storage format / regeneration |
 |---|---|---|
+| **`1.1.4`** | The **VContainer dependency is now `1.19.0`** (if your `manifest.json` references `jp.hadashikick.vcontainer` directly, set it to `1.19.0`). The internals of the `Factory` call and of the completion notifications at the start of use were rebuilt to use fewer call levels (this matters mainly while `EnableDiagnostics` is on). A Player build that is not a Development Build now warns ([`SPELS0098`](/en/errors#spels0098)) if diagnostics are on. Fixed empty Catalogs being left behind on every Play Mode test run. No public API changes. | `5` (no regeneration) |
 | **`1.1.3`** | **`1.1.2` does not compile in a project that has the Input System (`com.unity.inputsystem`)** (`CS0122: 'SpelsMessage' is inaccessible`), so update to `1.1.3`. It only fixes a missing `InternalsVisibleTo`, with no public API or behavior change. No effect on projects that do not use the Input System. | `5` (no regeneration needed) |
 | **`1.1.2`** | Exception and Console messages and the Editor's guidance are now **in English**, with an ID in the form `SPELS0007` and the URL of an explanation page ([Error Reference](/en/errors)). If you have tests or log monitoring that match on a message with `Contains`, change them to look for the ID. No public API or behavior change. | `5` (no regeneration needed) |
 | **`1.1.1`** | Security and robustness fixes (escaping of Input generated output, protection of handwritten files, wrapping `IReadOnlyList` as read-only, and so on). No behavior or API change. | `5` (no regeneration needed) |

@@ -138,6 +138,7 @@ flowchart TB
 ### D. Play Mode・Player ビルド・全体設定に関するエラー {#error-build}
 
 - [`SPELS0081`](/errors#spels0081) Reload Scene が無効
+- [`SPELS0098`](/errors#spels0098) VContainer の診断が on のまま、Development Build でない Player をビルドした（警告）
 - [`SPELS0069`](/errors#spels0069) `VContainerSettings` に SPELs の Root が設定されている
 - [`SPELS0074`](/errors#spels0074) シーンが未保存
 - [`SPELS0080`](/errors#spels0080) シーンとカタログが一致しない
