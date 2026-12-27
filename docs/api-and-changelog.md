@@ -1,11 +1,11 @@
 ---
 title: Public API & Migration（公開API一覧・計測マーカー・移行ガイド）
-description: SPELs-DIecast 1.1+ の公開 API 一覧、Profiler マーカー（1.0.1+）、SemVer・1.0.0 以降の版ごとの変更と確認事項。
+description: SPELs-DIecast 1.2+ の公開 API 一覧、Profiler マーカー（1.0.1+）、SemVer・1.0.0 以降の版ごとの変更と確認事項。
 ---
 
 # Public API & Migration（公開API・計測・移行）
 
-このページでは、利用者がコード上で直接扱う **公開 API 一覧（`1.1+`）**、**Profiler マーカー（`1.0.1+`）**、および **`1.0.0` 以降で、挙動の確認が必要な版の要点** をまとめます。変更履歴の全文は、本体リポジトリの [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。正式版（`1.0.0`）より前の版の情報は、[Legacy（1.0.0 より前）](/legacy) にまとめています。
+このページでは、利用者がコード上で直接扱う **公開 API 一覧（`1.2+`）**、**Profiler マーカー（`1.0.1+`）**、および **`1.0.0` 以降で、挙動の確認が必要な版の要点** をまとめます。変更履歴の全文は、本体リポジトリの [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。正式版（`1.0.0`）より前の版の情報は、[Legacy（1.0.0 より前）](/legacy) にまとめています。
 
 ---
 
@@ -19,7 +19,7 @@ description: SPELs-DIecast 1.1+ の公開 API 一覧、Profiler マーカー（1
 | `ContainerInstaller` | `public class` | `void Install<T>() where T : IInstaller, new()` |
 | `ComponentRegister` | `public class` | `RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour` |
 | `IInjectable` | `public interface` | `void Injection(InjectableResolver resolver)` |
-| `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
+| `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`void Inject<T1, T2>(out T1, out T2)`（`1.2.0+`。4 つまで）<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
 | `LifetimeOwnership` | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
 
 ### 1.2 `DIecast.Prefabs`
@@ -84,10 +84,13 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 | `ViewContext` / `SubscriptionContext` | `public sealed class` | `UpdatedView`・`Lifetime`・`Subscribed`・`Fail(Exception)` |
 | `EndRequest` / `DestroyRequest` / `SpawnRequest` | `public record : RequestEvent` | 通常終了・強制破棄・子生成要求 |
 | `LifecycleEventHub` | `[EventHub] public record` | `End`, `Destroy`, `Spawn` |
+| `LifetimeStatistics`（`1.2.0+`） | `public static class` | `bool IsAvailable`、`LifetimeCounters Counters`、`Capture(List<ScopeSnapshot>, List<PoolSnapshot>)`。Editor と Development Build だけで数える |
 
 ### 1.6 カスタムビルド用 Editor API（`DIecast.Editor`）
 
 - `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)` — CI やカスタム `BuildPipeline.BuildPlayer` の直前に呼ぶ事前生成エントリ。
+- `MoldBatch.Rebuild()` / `Validate()` / `Export()`（`1.2.0+`） — `-executeMethod` の入口。終了コードは 0（成功）・2（検査で誤り）・3（例外）。[画面なしの実行](/diagnostics#headless)
+- `MoldSettings`（`1.2.0+` で生成先を追加） — `PrefabRoot`、`GeneratedRoot`、`DefaultGeneratedRoot`、`SavePrefabRoot(string)`、`SaveGeneratedRoot(string)`。`MoldBaker.GeneratedRoot` は定数からプロパティになった
 
 ---
 
@@ -101,6 +104,7 @@ Editor と Development ビルドでのみ `ProfilerCategory.Scripts` として�
 | `SPELs-DIecast.CreateScope` | スコープの GameObject 作成から `Build` まで（`Spawn` の内側） |
 | `SPELs-DIecast.Build` | VContainer のコンテナ構築（`CreateScope` とシーン開始の内側） |
 | `SPELs-DIecast.BeginUse` | 使用開始（`Injection` から表示有効化まで） |
+| `SPELs-DIecast.Injection` / `UpdateView` / `Subscribe` / `Show`（`1.2.0+`） | `BeginUse` の内側の各段階。対象の部品がない段階は記録しない |
 | `SPELs-DIecast.End` | 使用終了の後始末と、プール返却または破棄 |
 | `SPELs-DIecast.SceneStart` | シーン開始時の Root 構築と配置 Mold の起動 |
 
@@ -120,6 +124,7 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
+| **`1.2.0`** | 検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定（`generatedRoot`）、実行時の統計、任意の AI 向け出力、同梱文書を追加しました。**`MoldBaker.GeneratedRoot` が定数からプロパティになりました**。属性の引数などの定数が要る場所で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。 | `5`（再生成不要） |
 | **`1.1.4`** | 依存の **VContainer が `1.19.0`** になりました（`manifest.json` に `jp.hadashikick.vcontainer` を直接書いている場合は `1.19.0` に揃えてください）。`Factory` の呼び出しと使用開始の完了通知の内部を組み直し、呼び出しの段を減らしました（効くのは主に `EnableDiagnostics` が on のとき）。診断が on のまま Development Build でない Player をビルドすると警告（[`SPELS0098`](/errors#spels0098)）が出ます。Play Mode のテストのたびに空の Catalog が残る不具合を修正しました。公開 API は変わりません。 | `5`（再生成不要） |
 | **`1.1.3`** | **`1.1.2` は、Input System（`com.unity.inputsystem`）が入っているプロジェクトでコンパイルできない**（`CS0122: 'SpelsMessage' is inaccessible`）ため、`1.1.3` に更新してください。`InternalsVisibleTo` の漏れの修正のみで、公開 API・挙動変更なし。Input System を使わないプロジェクトには影響なし。 | `5`（再生成不要） |
 | **`1.1.2`** | 例外・Console のメッセージと Editor の案内を**英語化**し、`SPELS0007` 形式の ID と解説ページ（[Error Reference](/errors)）の URL を付与。メッセージを `Contains` で調べるテスト・ログ監視は、ID で調べる形に直す。公開 API・挙動変更なし。 | `5`（再生成不要） |

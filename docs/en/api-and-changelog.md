@@ -1,11 +1,11 @@
 ---
 title: Public API & Migration (Public API List, Profiler Markers, and Migration Guide)
-description: The public API list of SPELs-DIecast 1.1+, Profiler markers (1.0.1+), SemVer, and per-version changes and things to check since 1.0.0.
+description: The public API list of SPELs-DIecast 1.2+, Profiler markers (1.0.1+), SemVer, and per-version changes and things to check since 1.0.0.
 ---
 
 # Public API & Migration (Public API, Measurement, and Migration)
 
-This page collects the **public API list (`1.1+`)** that users handle directly in code, the **Profiler markers (`1.0.1+`)**, and **the key points of the versions since `1.0.0` where you need to check behavior**. For the full change history, see [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) in the main repository. Information on versions before the stable release (`1.0.0`) is collected in [Legacy (Before 1.0.0)](/en/legacy).
+This page collects the **public API list (`1.2+`)** that users handle directly in code, the **Profiler markers (`1.0.1+`)**, and **the key points of the versions since `1.0.0` where you need to check behavior**. For the full change history, see [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) in the main repository. Information on versions before the stable release (`1.0.0`) is collected in [Legacy (Before 1.0.0)](/en/legacy).
 
 ---
 
@@ -19,7 +19,7 @@ This page collects the **public API list (`1.1+`)** that users handle directly i
 | `ContainerInstaller` | `public class` | `void Install<T>() where T : IInstaller, new()` |
 | `ComponentRegister` | `public class` | `RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour` |
 | `IInjectable` | `public interface` | `void Injection(InjectableResolver resolver)` |
-| `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
+| `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`void Inject<T1, T2>(out T1, out T2)` (`1.2.0+`, up to four)<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
 | `LifetimeOwnership` | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
 
 ### 1.2 `DIecast.Prefabs`
@@ -84,10 +84,13 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 | `ViewContext` / `SubscriptionContext` | `public sealed class` | `UpdatedView`, `Lifetime`, `Subscribed`, `Fail(Exception)` |
 | `EndRequest` / `DestroyRequest` / `SpawnRequest` | `public record : RequestEvent` | Normal end, forced destroy, and a request to create a child |
 | `LifecycleEventHub` | `[EventHub] public record` | `End`, `Destroy`, `Spawn` |
+| `LifetimeStatistics` (`1.2.0+`) | `public static class` | `bool IsAvailable`, `LifetimeCounters Counters`, `Capture(List<ScopeSnapshot>, List<PoolSnapshot>)`. Counts only in the Editor and Development Builds |
 
 ### 1.6 Editor API for Custom Builds (`DIecast.Editor`)
 
 - `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)`: the pre-baking entry points to call from CI or right before a custom `BuildPipeline.BuildPlayer`.
+- `MoldBatch.Rebuild()` / `Validate()` / `Export()` (`1.2.0+`): entry points for `-executeMethod`. Exit codes are 0 (success), 2 (check found errors) and 3 (exception). See [headless runs](/en/diagnostics#headless)
+- `MoldSettings` (generated folder added in `1.2.0+`): `PrefabRoot`, `GeneratedRoot`, `DefaultGeneratedRoot`, `SavePrefabRoot(string)`, `SaveGeneratedRoot(string)`. `MoldBaker.GeneratedRoot` changed from a constant to a property
 
 ---
 
@@ -101,6 +104,7 @@ They are recorded as `ProfilerCategory.Scripts` only in the Editor and in Develo
 | `SPELs-DIecast.CreateScope` | From creating the scope's GameObject to `Build` (inside `Spawn`) |
 | `SPELs-DIecast.Build` | Building VContainer's container (inside `CreateScope` and the scene start) |
 | `SPELs-DIecast.BeginUse` | The start of use (from `Injection` to enabling display) |
+| `SPELs-DIecast.Injection` / `UpdateView` / `Subscribe` / `Show` (`1.2.0+`) | Each step inside `BeginUse`. A step without target components is not recorded |
 | `SPELs-DIecast.End` | The cleanup at the end of use, and the return to the pool or destruction |
 | `SPELs-DIecast.SceneStart` | Building the Root at scene start and starting the placed Molds |
 
@@ -120,6 +124,7 @@ From `1.0.0` on, we follow **SemVer** (a major version for a change that breaks 
 
 | Version | What to check or migrate | Storage format / regeneration |
 |---|---|---|
+| **`1.2.0`** | Adds Mold checking (**Validate Molds**, headless `MoldBatch`), a configurable generated folder (`generatedRoot`), runtime statistics, optional AI output and bundled documents. **`MoldBaker.GeneratedRoot` changed from a constant to a property.** If you used it where a constant is required (such as an attribute argument), use `MoldSettings.DefaultGeneratedRoot`. | `5` (no regeneration) |
 | **`1.1.4`** | The **VContainer dependency is now `1.19.0`** (if your `manifest.json` references `jp.hadashikick.vcontainer` directly, set it to `1.19.0`). The internals of the `Factory` call and of the completion notifications at the start of use were rebuilt to use fewer call levels (this matters mainly while `EnableDiagnostics` is on). A Player build that is not a Development Build now warns ([`SPELS0098`](/en/errors#spels0098)) if diagnostics are on. Fixed empty Catalogs being left behind on every Play Mode test run. No public API changes. | `5` (no regeneration) |
 | **`1.1.3`** | **`1.1.2` does not compile in a project that has the Input System (`com.unity.inputsystem`)** (`CS0122: 'SpelsMessage' is inaccessible`), so update to `1.1.3`. It only fixes a missing `InternalsVisibleTo`, with no public API or behavior change. No effect on projects that do not use the Input System. | `5` (no regeneration needed) |
 | **`1.1.2`** | Exception and Console messages and the Editor's guidance are now **in English**, with an ID in the form `SPELS0007` and the URL of an explanation page ([Error Reference](/en/errors)). If you have tests or log monitoring that match on a message with `Contains`, change them to look for the ID. No public API or behavior change. | `5` (no regeneration needed) |

@@ -82,12 +82,22 @@ For a `Mold` created from code through `Factory` / `PooledFactory`, you can spec
 | Menu / settings path | Role |
 |---|---|
 | **SPELs-DIecast > Rebuild open scenes** | Regenerates and saves, all at once, all `Mold` Prefabs and the `PrefabCatalog` and `MoldSceneBootstrap` of the currently open saved scenes (Edit mode only). |
-| **SPELs-DIecast > Mold catalog** | Opens `MoldCatalogWindow`, where you can see the list of all `Mold`s under `PrefabRoot`, and each scene's catalog and the sources of dependencies (`<Source> → <Member>`) in `Assets/SPELs-DIecast/Generated`. |
+| **SPELs-DIecast > Validate Molds** (`1.2.0+`) | Checks all `Mold`s and the scenes in the build without changing anything. Reports missing references ([`SPELS0112`](/en/errors#spels0112)) and errors in registered types. |
+| **SPELs-DIecast > Export AI description / Export AI docs** (`1.2.0+`, only with `ai.enabled`) | Writes the contents of `Mold`s and scenes, and the bundled documents with the template for AI agents. |
+| **SPELs-DIecast > Mold catalog** | Opens `MoldCatalogWindow`, where you can see the list of all `Mold`s under `PrefabRoot`, and each scene's catalog and the sources of dependencies (`<Source> → <Member>`) in the generated folder. |
 | **SPELs-DIecast > Preview > Show placed Molds in open scenes** | Overlays temporary preview copies, which are not saved, on all the enabled `Mold`s placed in the open scenes. |
 | **SPELs-DIecast > Preview > Hide all previews** | Discards all the preview copies being shown and returns to the original display. |
 | **Assets > SPELs-DIecast > Generate Input Events** | Generates the event `record`s, the Bridge, and the scope type from the selected `.inputactions` asset (only when `DIECAST_INPUT_SYSTEM` is enabled). |
 | **Create > SPELs-DIecast > Input Map Priority** | Creates a new priority list of Action Maps (an `InputMapPriority` asset) (only when `DIECAST_INPUT_SYSTEM` is enabled). |
-| **Edit > Project Settings > SPELs-DIecast** | Changes the `Mold` folder (`prefabRoot`, default `Assets/DIecastMolds`), confirms creating the folder, and shows the fixed output location (`Assets/SPELs-DIecast/Generated`). |
+| **Edit > Project Settings > SPELs-DIecast** | Changes the `Mold` folder (`prefabRoot`, default `Assets/DIecastMolds`), confirms creating the folder, changes the generated folder (`generatedRoot`, `1.2.0+`, default `Assets/SPELs-DIecast/Generated`; existing catalogs are moved with their GUIDs), and sets up AI output. |
+
+### Headless runs (`1.2.0+`) {#headless}
+
+```
+Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBatch.Validate -spelsReport Logs/spels.json
+```
+
+`MoldBatch.Rebuild` bakes all `Mold`s and the scenes in the build, `Validate` checks them (`-spelsReport` writes JSON), and `Export` writes the AI output. Exit codes are 0 (success), 2 (the check found errors) and 3 (exception). The methods exit by themselves, so do not add `-quit`. Each finding in the JSON has an `id`, a `next` (what to do) and a `url`. The check does not statically find a component that you forgot in `Register`.
 
 ---
 

@@ -82,12 +82,22 @@ flowchart TB
 | メニュー / 設定パス | 役割 |
 |---|---|
 | **SPELs-DIecast > Rebuild open scenes** | 全 `Mold` Prefab と、現在開いている保存済みシーンの `PrefabCatalog`・`MoldSceneBootstrap` を一括再生成して保存する（Edit モード専用）。 |
-| **SPELs-DIecast > Mold catalog** | `PrefabRoot` 配下の全 `Mold` 一覧と、`Assets/SPELs-DIecast/Generated` 内の各シーンカタログ・依存元（`<Source> → <Member>`）を確認できる `MoldCatalogWindow` を開く。 |
+| **SPELs-DIecast > Validate Molds**（`1.2.0+`） | 全 `Mold` とビルドに入るシーンを、何も変えずに検査する。参照先が消えた欄（[`SPELS0112`](/errors#spels0112)）や登録済みの型の誤りを出す。 |
+| **SPELs-DIecast > Export AI description / Export AI docs**（`1.2.0+`、`ai.enabled` のときだけ） | `Mold` とシーンの内容、同梱文書と AI エージェント向けの雛形を書き出す。 |
+| **SPELs-DIecast > Mold catalog** | `PrefabRoot` 配下の全 `Mold` 一覧と、生成先のの各シーンカタログ・依存元（`<Source> → <Member>`）を確認できる `MoldCatalogWindow` を開く。 |
 | **SPELs-DIecast > Preview > Show placed Molds in open scenes** | 開いているシーンに配置された有効な全 `Mold` に対し、保存されない一時プレビュー複製を一括重畳する。 |
 | **SPELs-DIecast > Preview > Hide all previews** | 表示中のすべてのプレビュー複製を破棄し、元の表示へ戻す。 |
 | **Assets > SPELs-DIecast > Generate Input Events** | 選択中の `.inputactions` アセットからイベント `record`・Bridge・スコープ型を生成する（`DIECAST_INPUT_SYSTEM` 有効時のみ）。 |
 | **Create > SPELs-DIecast > Input Map Priority** | Action Map の優先順位リスト（`InputMapPriority` アセット）を新規作成する（`DIECAST_INPUT_SYSTEM` 有効時のみ）。 |
-| **Edit > Project Settings > SPELs-DIecast** | `Mold` 配置フォルダ（`prefabRoot`、既定 `Assets/DIecastMolds`）の変更・フォルダ作成確認、および固定生成先（`Assets/SPELs-DIecast/Generated`）の確認を行う。 |
+| **Edit > Project Settings > SPELs-DIecast** | `Mold` 配置フォルダ（`prefabRoot`、既定 `Assets/DIecastMolds`）の変更・フォルダ作成確認、生成先（`generatedRoot`、`1.2.0+`。既定 `Assets/SPELs-DIecast/Generated`。変えると既存のカタログを GUID を保って移す）の変更、AI 向け出力の設定を行う。 |
+
+### 画面なしの実行（`1.2.0+`） {#headless}
+
+```
+Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBatch.Validate -spelsReport Logs/spels.json
+```
+
+`MoldBatch.Rebuild` は全 `Mold` とビルドに入るシーンの事前生成、`Validate` は検査（`-spelsReport` で JSON を出す）、`Export` は AI 向け出力です。終了コードは 0（成功）・2（検査で誤り）・3（例外）。自分で終了するので `-quit` は付けません。JSON の各指摘には、`id`、`next`（次にすること）、`url` があります。検査は、`Register` に書き忘れた部品を静的には見つけません。
 
 ---
 

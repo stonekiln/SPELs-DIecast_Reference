@@ -1,6 +1,6 @@
 # SPELs-DIecast リファレンス（日本語全ページ統合版 / llms-full.txt）
 
-- Package: `com.stonekiln.spels-diecast` (`1.1+`, OpenUPM)
+- Package: `com.stonekiln.spels-diecast` (`1.2+`, OpenUPM)
 - Target Unity: `Unity 6 (6000.3+)`
 - Dependencies: `jp.hadashikick.vcontainer: 1.19.0`, `org.nuget.r3: 1.3.1`, `com.unity.modules.ui: 1.0.0` (`com.cysharp.r3` optional)
 - Repository: https://github.com/stonekiln/SPELs-DIecast
@@ -20,7 +20,7 @@
 - `G-10` `/api-and-changelog` — Public API & Migration（公開API一覧・変更履歴・移行ガイド）
 
 ## AI向け補足コンテキスト（HTML・サイト内検索の対象外 / llms-full.txt 専用）
-- `AI-01` `ai-context/01-ai-guardrails.md` — AI エージェント向け実装ガードレール（SPELs-DIecast 1.1+）
+- `AI-01` `ai-context/01-ai-guardrails.md` — AI エージェント向け実装ガードレール（SPELs-DIecast 1.2+）
 
 ================================================================================
 [G-01] Overview（概要・全体アーキテクチャ）
@@ -30,7 +30,7 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/
 
 # SPELs-DIecast リファレンス
 
-**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.1+`、MIT License）は、**多様なオブジェクトの管理と、それらの相互作用を、依存性注入（DI）とイベント駆動のリアクティブなプログラミングで整理する** Unity 用フレームワークです（**Unity 6（`6000.3+`）**）。Prefab 単位の DI スコープ、引数付きの生成、型付きイベント通信、プーリングをまとめて扱います。内部では DI に **VContainer**（`1.19.0`）、イベントに **R3**（`1.3.1`）を使い、導入すると自動で入ります。
+**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.2+`、MIT License）は、**多様なオブジェクトの管理と、それらの相互作用を、依存性注入（DI）とイベント駆動のリアクティブなプログラミングで整理する** Unity 用フレームワークです（**Unity 6（`6000.3+`）**）。Prefab 単位の DI スコープ、引数付きの生成、型付きイベント通信、プーリングをまとめて扱います。内部では DI に **VContainer**（`1.19.0`）、イベントに **R3**（`1.3.1`）を使い、導入すると自動で入ります。
 
 > 名称の **SPEL** は 4 つの機能群（**S**copes / **P**refabs / **E**vents / **L**ifetimes）に由来します。コード上では **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`** の 4 名前空間だけを使います。
 
@@ -186,7 +186,7 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/getting-started
 
 DI やイベントが初めての場合は、先に **[はじめに（事前知識と設計思想）](/introduction)** を読むと、このページの内容が理解しやすくなります。
 
-このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.1+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
+このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.2+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
 
 ---
 
@@ -205,7 +205,7 @@ DI やイベントが初めての場合は、先に **[はじめに（事前知�
    | Scope(s) | `com.stonekiln` / `org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`（4 つを 1 つずつ追加） |
 
 2. **Window > Package Manager** を開き、左上のドロップダウンを **Packages: My Registries** に切り替えます。
-3. 一覧の **SPELs-DIecast** を選び、版（`1.1.4`）を確かめて **Install** を押します。VContainer と R3 は自動で一緒に入ります。
+3. 一覧の **SPELs-DIecast** を選び、版（`1.2.0`）を確かめて **Install** を押します。VContainer と R3 は自動で一緒に入ります。
 4. 導入が終わると、Package Manager の **In Project** に `SPELs-DIecast` と、依存の `VContainer`、`R3` が並びます。コンパイルエラーが出ていなければ完了です。
 
 <details>
@@ -216,7 +216,7 @@ UI の操作をすると、プロジェクトの `Packages/manifest.json` に次
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.1.4"
+    "com.stonekiln.spels-diecast": "1.2.0"
   },
   "scopedRegistries": [
     {
@@ -234,7 +234,7 @@ UI の操作をすると、プロジェクトの `Packages/manifest.json` に次
 ```
 
 - `scopes` の 4 つのうち 1 つでも欠けると、依存パッケージが見つからず導入に失敗します。
-- 版を上げるときは、`dependencies` の版番号（`1.1.4`）を新しい版に書き換えるか、Package Manager の **Update** を使います。
+- 版を上げるときは、`dependencies` の版番号（`1.2.0`）を新しい版に書き換えるか、Package Manager の **Update** を使います。
 
 </details>
 
@@ -246,10 +246,10 @@ OpenUPM に接続できない環境では、Git URL から入れます。**Scope
 2. **Window > Package Manager** の左上の **+** > **Install package from git URL** に、次の URL を貼り付けて **Install** します。
 
 ```text
-https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.4
+https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.2.0
 ```
 
-- 末尾の `#1.1.4` がタグ（版）の指定です。**タグを固定する**ことを推奨します。`#main` を指定しても、Unity は `Packages/packages-lock.json` にコミットのハッシュを固定するので、自動では追従しません。
+- 末尾の `#1.2.0` がタグ（版）の指定です。**タグを固定する**ことを推奨します。`#main` を指定しても、Unity は `Packages/packages-lock.json` にコミットのハッシュを固定するので、自動では追従しません。
 - `manifest.json` に直接書く場合は、`dependencies` に `"com.stonekiln.spels-diecast": "<上の URL>"` を追加します。
 
 ### 1.3 動作要件・依存パッケージの詳細
@@ -282,10 +282,10 @@ https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spel
 | 項目 | パス | 変更可否 | Git 管理 |
 |---|---|---|---|
 | **Mold 配置フォルダ** | 既定: `Assets/DIecastMolds` | **変更可**（**Edit > Project Settings > SPELs-DIecast**） | コミットする（変更時は `ProjectSettings/SPELs-DIecast.json` もコミット） |
-| **事前生成カタログ** | 固定: `Assets/SPELs-DIecast/Generated` | **変更不可** | **必ずコミットする**（シーンから参照される） |
+| **事前生成カタログ** | 既定: `Assets/SPELs-DIecast/Generated` | **変更可**（`1.2.0+`、`generatedRoot`） | **必ずコミットする**（シーンから参照される） |
 
 ::: tip `.gitignore` の注意点
-`Assets/*` のように `Assets` 直下を一括除外しているプロジェクトでは、`!/Assets/SPELs-DIecast/` と `!/Assets/DIecastMolds/` を例外に追加してください。
+`Assets/*` のように `Assets` 直下を一括除外しているプロジェクトでは、`!/Assets/SPELs-DIecast/` と `!/Assets/DIecastMolds/` を例外に追加してください（置き場所を変えた場合は、その場所に合わせます）。
 :::
 
 ---
@@ -425,7 +425,7 @@ namespace DIecast.Samples.Basic
 - **`OnEnable`**: 表示が有効になるときに呼ばれます。貸出のたびに呼ばれます。
 - **`Start`**: 最初の表示のときに 1 回だけ呼ばれます。プールで再利用された 2 回目以降の貸出では呼ばれません。
 
-※ `1.1.4` までに同梱されているサンプルの `HelloGreeter.cs` は、簡略化のため `Subscribe` の中で `OnNext` を送っています。1 つの部品だけなら動作しますが、この推奨の形に直してください。
+※ `1.2.0` までに同梱されているサンプルの `HelloGreeter.cs` は、簡略化のため `Subscribe` の中で `OnNext` を送っています。1 つの部品だけなら動作しますが、この推奨の形に直してください。
 :::
 
 ### ④ Spawner と `Factory` による生成（`Game/HelloSpawner.cs`）
@@ -1956,12 +1956,22 @@ flowchart TB
 | メニュー / 設定パス | 役割 |
 |---|---|
 | **SPELs-DIecast > Rebuild open scenes** | 全 `Mold` Prefab と、現在開いている保存済みシーンの `PrefabCatalog`・`MoldSceneBootstrap` を一括再生成して保存する（Edit モード専用）。 |
-| **SPELs-DIecast > Mold catalog** | `PrefabRoot` 配下の全 `Mold` 一覧と、`Assets/SPELs-DIecast/Generated` 内の各シーンカタログ・依存元（`<Source> → <Member>`）を確認できる `MoldCatalogWindow` を開く。 |
+| **SPELs-DIecast > Validate Molds**（`1.2.0+`） | 全 `Mold` とビルドに入るシーンを、何も変えずに検査する。参照先が消えた欄（[`SPELS0112`](/errors#spels0112)）や登録済みの型の誤りを出す。 |
+| **SPELs-DIecast > Export AI description / Export AI docs**（`1.2.0+`、`ai.enabled` のときだけ） | `Mold` とシーンの内容、同梱文書と AI エージェント向けの雛形を書き出す。 |
+| **SPELs-DIecast > Mold catalog** | `PrefabRoot` 配下の全 `Mold` 一覧と、生成先のの各シーンカタログ・依存元（`<Source> → <Member>`）を確認できる `MoldCatalogWindow` を開く。 |
 | **SPELs-DIecast > Preview > Show placed Molds in open scenes** | 開いているシーンに配置された有効な全 `Mold` に対し、保存されない一時プレビュー複製を一括重畳する。 |
 | **SPELs-DIecast > Preview > Hide all previews** | 表示中のすべてのプレビュー複製を破棄し、元の表示へ戻す。 |
 | **Assets > SPELs-DIecast > Generate Input Events** | 選択中の `.inputactions` アセットからイベント `record`・Bridge・スコープ型を生成する（`DIECAST_INPUT_SYSTEM` 有効時のみ）。 |
 | **Create > SPELs-DIecast > Input Map Priority** | Action Map の優先順位リスト（`InputMapPriority` アセット）を新規作成する（`DIECAST_INPUT_SYSTEM` 有効時のみ）。 |
-| **Edit > Project Settings > SPELs-DIecast** | `Mold` 配置フォルダ（`prefabRoot`、既定 `Assets/DIecastMolds`）の変更・フォルダ作成確認、および固定生成先（`Assets/SPELs-DIecast/Generated`）の確認を行う。 |
+| **Edit > Project Settings > SPELs-DIecast** | `Mold` 配置フォルダ（`prefabRoot`、既定 `Assets/DIecastMolds`）の変更・フォルダ作成確認、生成先（`generatedRoot`、`1.2.0+`。既定 `Assets/SPELs-DIecast/Generated`。変えると既存のカタログを GUID を保って移す）の変更、AI 向け出力の設定を行う。 |
+
+### 画面なしの実行（`1.2.0+`） {#headless}
+
+```
+Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBatch.Validate -spelsReport Logs/spels.json
+```
+
+`MoldBatch.Rebuild` は全 `Mold` とビルドに入るシーンの事前生成、`Validate` は検査（`-spelsReport` で JSON を出す）、`Export` は AI 向け出力です。終了コードは 0（成功）・2（検査で誤り）・3（例外）。自分で終了するので `-quit` は付けません。JSON の各指摘には、`id`、`next`（次にすること）、`url` があります。検査は、`Register` に書き忘れた部品を静的には見つけません。
 
 ---
 
@@ -2029,7 +2039,7 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog
 
 # Public API & Migration（公開API・計測・移行）
 
-このページでは、利用者がコード上で直接扱う **公開 API 一覧（`1.1+`）**、**Profiler マーカー（`1.0.1+`）**、および **`1.0.0` 以降で、挙動の確認が必要な版の要点** をまとめます。変更履歴の全文は、本体リポジトリの [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。正式版（`1.0.0`）より前の版の情報は、[Legacy（1.0.0 より前）](/legacy) にまとめています。
+このページでは、利用者がコード上で直接扱う **公開 API 一覧（`1.2+`）**、**Profiler マーカー（`1.0.1+`）**、および **`1.0.0` 以降で、挙動の確認が必要な版の要点** をまとめます。変更履歴の全文は、本体リポジトリの [CHANGELOG.md](https://github.com/stonekiln/SPELs-DIecast/blob/main/Packages/com.stonekiln.spels-diecast/CHANGELOG.md) を参照してください。正式版（`1.0.0`）より前の版の情報は、[Legacy（1.0.0 より前）](/legacy) にまとめています。
 
 ---
 
@@ -2043,7 +2053,7 @@ URL: https://stonekiln.github.io/SPELs-DIecast_Reference/api-and-changelog
 | `ContainerInstaller` | `public class` | `void Install<T>() where T : IInstaller, new()` |
 | `ComponentRegister` | `public class` | `RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour` |
 | `IInjectable` | `public interface` | `void Injection(InjectableResolver resolver)` |
-| `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
+| `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`void Inject<T1, T2>(out T1, out T2)`（`1.2.0+`。4 つまで）<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
 | `LifetimeOwnership` | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
 
 ### 1.2 `DIecast.Prefabs`
@@ -2108,10 +2118,13 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 | `ViewContext` / `SubscriptionContext` | `public sealed class` | `UpdatedView`・`Lifetime`・`Subscribed`・`Fail(Exception)` |
 | `EndRequest` / `DestroyRequest` / `SpawnRequest` | `public record : RequestEvent` | 通常終了・強制破棄・子生成要求 |
 | `LifecycleEventHub` | `[EventHub] public record` | `End`, `Destroy`, `Spawn` |
+| `LifetimeStatistics`（`1.2.0+`） | `public static class` | `bool IsAvailable`、`LifetimeCounters Counters`、`Capture(List<ScopeSnapshot>, List<PoolSnapshot>)`。Editor と Development Build だけで数える |
 
 ### 1.6 カスタムビルド用 Editor API（`DIecast.Editor`）
 
 - `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)` — CI やカスタム `BuildPipeline.BuildPlayer` の直前に呼ぶ事前生成エントリ。
+- `MoldBatch.Rebuild()` / `Validate()` / `Export()`（`1.2.0+`） — `-executeMethod` の入口。終了コードは 0（成功）・2（検査で誤り）・3（例外）。[画面なしの実行](/diagnostics#headless)
+- `MoldSettings`（`1.2.0+` で生成先を追加） — `PrefabRoot`、`GeneratedRoot`、`DefaultGeneratedRoot`、`SavePrefabRoot(string)`、`SaveGeneratedRoot(string)`。`MoldBaker.GeneratedRoot` は定数からプロパティになった
 
 ---
 
@@ -2125,6 +2138,7 @@ Editor と Development ビルドでのみ `ProfilerCategory.Scripts` として�
 | `SPELs-DIecast.CreateScope` | スコープの GameObject 作成から `Build` まで（`Spawn` の内側） |
 | `SPELs-DIecast.Build` | VContainer のコンテナ構築（`CreateScope` とシーン開始の内側） |
 | `SPELs-DIecast.BeginUse` | 使用開始（`Injection` から表示有効化まで） |
+| `SPELs-DIecast.Injection` / `UpdateView` / `Subscribe` / `Show`（`1.2.0+`） | `BeginUse` の内側の各段階。対象の部品がない段階は記録しない |
 | `SPELs-DIecast.End` | 使用終了の後始末と、プール返却または破棄 |
 | `SPELs-DIecast.SceneStart` | シーン開始時の Root 構築と配置 Mold の起動 |
 
@@ -2144,6 +2158,7 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
+| **`1.2.0`** | 検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定（`generatedRoot`）、実行時の統計、任意の AI 向け出力、同梱文書を追加しました。**`MoldBaker.GeneratedRoot` が定数からプロパティになりました**。属性の引数などの定数が要る場所で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。 | `5`（再生成不要） |
 | **`1.1.4`** | 依存の **VContainer が `1.19.0`** になりました（`manifest.json` に `jp.hadashikick.vcontainer` を直接書いている場合は `1.19.0` に揃えてください）。`Factory` の呼び出しと使用開始の完了通知の内部を組み直し、呼び出しの段を減らしました（効くのは主に `EnableDiagnostics` が on のとき）。診断が on のまま Development Build でない Player をビルドすると警告（[`SPELS0098`](/errors#spels0098)）が出ます。Play Mode のテストのたびに空の Catalog が残る不具合を修正しました。公開 API は変わりません。 | `5`（再生成不要） |
 | **`1.1.3`** | **`1.1.2` は、Input System（`com.unity.inputsystem`）が入っているプロジェクトでコンパイルできない**（`CS0122: 'SpelsMessage' is inaccessible`）ため、`1.1.3` に更新してください。`InternalsVisibleTo` の漏れの修正のみで、公開 API・挙動変更なし。Input System を使わないプロジェクトには影響なし。 | `5`（再生成不要） |
 | **`1.1.2`** | 例外・Console のメッセージと Editor の案内を**英語化**し、`SPELS0007` 形式の ID と解説ページ（[Error Reference](/errors)）の URL を付与。メッセージを `Contains` で調べるテスト・ログ監視は、ID で調べる形に直す。公開 API・挙動変更なし。 | `5`（再生成不要） |
@@ -2153,19 +2168,19 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 | **`1.0.0`** | 正式版リリース・OpenUPM 標準導入対応（`0.6.1` から実装・保存形式を維持）。 | `5`（再生成不要） |
 
 ================================================================================
-[AI-01] AI エージェント向け実装ガードレール（SPELs-DIecast 1.1+）
+[AI-01] AI エージェント向け実装ガードレール（SPELs-DIecast 1.2+）
 Source: ai-context/01-ai-guardrails.md (llms-full.txt only / excluded from site HTML & search)
 ================================================================================
 
-# AI エージェント向け実装ガードレール（SPELs-DIecast 1.1+）
+# AI エージェント向け実装ガードレール（SPELs-DIecast 1.2+）
 
 このセクションは、SPELs-DIecast を使って Unity コードを生成・保守する AI エージェントが**取り違えやすい制約・禁止パターン**をまとめた補足です（人間向け HTML ページには出力されず、`llms-full.txt` にのみ結合されます）。
 
 ## 1. 廃止済み旧 API を生成しない
 
-`0.5.0` 以降（現行 `1.1+`）で廃止された以下の API は使用禁止です。
+`0.5.0` 以降（現行 `1.2+`）で廃止された以下の API は使用禁止です。
 
-| 廃止済み（生成禁止） | 現行 API（`1.1+`） |
+| 廃止済み（生成禁止） | 現行 API（`1.2+`） |
 |---|---|
 | `builder.Register<TScope>()` | `builder.Register().Inject(out factory)` |
 | `builder.RegisterPooled<TScope>(...)` | `builder.Register().Inject(out pooledFactory, maxRetained: 64)` |
