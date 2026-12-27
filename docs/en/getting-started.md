@@ -13,7 +13,7 @@ This page explains how to install `SPELs-DIecast` (`1.1+`) into a **Unity 6 (`60
 
 ## 1. Installation (OpenUPM Is the Standard)
 
-Installing the `SPELs-DIecast` package from **OpenUPM** is the standard way. The dependencies `VContainer 1.18.0` and `R3 1.3.1` are installed automatically from the same registry.
+Installing the `SPELs-DIecast` package from **OpenUPM** is the standard way. The dependencies `VContainer 1.19.0` and `R3 1.3.1` are installed automatically from the same registry.
 
 ### 1.1 Installing from the Unity Editor UI
 
@@ -26,7 +26,7 @@ Installing the `SPELs-DIecast` package from **OpenUPM** is the standard way. The
    | Scope(s) | `com.stonekiln` / `org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp` (add the four one at a time) |
 
 2. Open **Window > Package Manager** and switch the drop-down at the top left to **Packages: My Registries**.
-3. Select **SPELs-DIecast** in the list, check the version (`1.1.3`), and press **Install**. VContainer and R3 are installed together automatically.
+3. Select **SPELs-DIecast** in the list, check the version (`1.1.4`), and press **Install**. VContainer and R3 are installed together automatically.
 4. When installation finishes, `SPELs-DIecast` and its dependencies `VContainer` and `R3` are listed under **In Project** in the Package Manager. If there are no compile errors, you are done.
 
 <details>
@@ -37,7 +37,7 @@ Doing the steps in the UI writes the following to the project's `Packages/manife
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.1.3"
+    "com.stonekiln.spels-diecast": "1.1.4"
   },
   "scopedRegistries": [
     {
@@ -55,7 +55,7 @@ Doing the steps in the UI writes the following to the project's `Packages/manife
 ```
 
 - If even one of the four `scopes` is missing, the dependency packages cannot be found and the installation fails.
-- To update, either change the version number (`1.1.3`) under `dependencies` to the new version, or use **Update** in the Package Manager.
+- To update, either change the version number (`1.1.4`) under `dependencies` to the new version, or use **Update** in the Package Manager.
 
 </details>
 
@@ -67,10 +67,10 @@ In an environment that cannot reach OpenUPM, install from a Git URL. **You still
 2. In **Window > Package Manager**, press **+** at the top left > **Install package from git URL**, paste the following URL, and press **Install**.
 
 ```text
-https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.3
+https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.1.4
 ```
 
-- The trailing `#1.1.3` specifies the tag (version). We recommend **pinning the tag**. Even if you specify `#main`, Unity pins the commit hash in `Packages/packages-lock.json`, so it does not follow `main` automatically.
+- The trailing `#1.1.4` specifies the tag (version). We recommend **pinning the tag**. Even if you specify `#main`, Unity pins the commit hash in `Packages/packages-lock.json`, so it does not follow `main` automatically.
 - To write it into `manifest.json` directly, add `"com.stonekiln.spels-diecast": "<the URL above>"` to `dependencies`.
 
 ### 1.3 Requirements and Dependency Details
@@ -78,7 +78,7 @@ https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spel
 | Item | Version / package ID | Notes |
 |---|---|---|
 | Unity | `6000.3` or later (Unity 6) | Minimum supported version |
-| VContainer | `jp.hadashikick.vcontainer`: `1.18.0` | Installed automatically via OpenUPM |
+| VContainer | `jp.hadashikick.vcontainer`: `1.19.0` | Installed automatically via OpenUPM |
 | R3 (Core) | `org.nuget.r3`: `1.3.1` | Installed automatically via OpenUPM |
 | Unity UI Module | `com.unity.modules.ui`: `1.0.0` | Built into Unity |
 
@@ -246,7 +246,7 @@ The `Subscribe` method is called while the components in the scope are being cal
 - **`OnEnable`**: called when the instance is shown. It is called on every use.
 - **`Start`**: called only once, at the first time it is shown. It is not called on the second and later uses of an instance reused from the pool.
 
-Note: the `HelloGreeter.cs` in the sample bundled up to `1.1.3` sends `OnNext` inside `Subscribe` for simplicity. It works with a single component, but please rewrite it into this recommended form.
+Note: the `HelloGreeter.cs` in the sample bundled up to `1.1.4` sends `OnNext` inside `Subscribe` for simplicity. It works with a single component, but please rewrite it into this recommended form.
 :::
 
 ### ④ The Spawner and Creation with `Factory` (`Game/HelloSpawner.cs`)

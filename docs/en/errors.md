@@ -29,7 +29,7 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **EventHub and Lifetime registration**: [SPELS0046](#spels0046), [SPELS0047](#spels0047), [SPELS0048](#spels0048), [SPELS0049](#spels0049), [SPELS0050](#spels0050), [SPELS0051](#spels0051), [SPELS0052](#spels0052), [SPELS0053](#spels0053), [SPELS0054](#spels0054), [SPELS0055](#spels0055)
 - **Input System**: [SPELS0056](#spels0056), [SPELS0057](#spels0057)
 - **Editor: Mold pre-baking and builds**: [SPELS0058](#spels0058), [SPELS0059](#spels0059), [SPELS0060](#spels0060), [SPELS0061](#spels0061), [SPELS0062](#spels0062), [SPELS0063](#spels0063), [SPELS0064](#spels0064), [SPELS0065](#spels0065), [SPELS0066](#spels0066), [SPELS0067](#spels0067), [SPELS0068](#spels0068), [SPELS0069](#spels0069), [SPELS0070](#spels0070), [SPELS0071](#spels0071), [SPELS0072](#spels0072), [SPELS0073](#spels0073), [SPELS0074](#spels0074), [SPELS0075](#spels0075), [SPELS0076](#spels0076), [SPELS0077](#spels0077), [SPELS0078](#spels0078), [SPELS0079](#spels0079), [SPELS0080](#spels0080), [SPELS0081](#spels0081), [SPELS0082](#spels0082)
-- **Editor: settings, preview, and Input System generation**: [SPELS0083](#spels0083), [SPELS0084](#spels0084), [SPELS0085](#spels0085), [SPELS0086](#spels0086), [SPELS0087](#spels0087), [SPELS0088](#spels0088), [SPELS0089](#spels0089), [SPELS0090](#spels0090), [SPELS0091](#spels0091), [SPELS0092](#spels0092), [SPELS0093](#spels0093), [SPELS0094](#spels0094), [SPELS0095](#spels0095), [SPELS0096](#spels0096), [SPELS0097](#spels0097)
+- **Editor: settings, preview, and Input System generation**: [SPELS0083](#spels0083), [SPELS0084](#spels0084), [SPELS0085](#spels0085), [SPELS0086](#spels0086), [SPELS0087](#spels0087), [SPELS0088](#spels0088), [SPELS0089](#spels0089), [SPELS0090](#spels0090), [SPELS0091](#spels0091), [SPELS0092](#spels0092), [SPELS0093](#spels0093), [SPELS0094](#spels0094), [SPELS0095](#spels0095), [SPELS0096](#spels0096), [SPELS0097](#spels0097), [SPELS0098](#spels0098)
 
 ---
 
@@ -919,3 +919,12 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **Cause**: To avoid overwriting, without asking, a file of the same name that the user wrote.
 - **How to fix**: If it is your own file, rename it. If you do not need it, delete it and then generate.
 - **Common example**: There was a handwritten `*InputEvents.cs` with the same name.
+
+### SPELS0098 {#spels0098}
+
+`VContainer diagnostics (EnableDiagnostics in VContainerSettings) is on for a Player build that is not a Development build. ...`
+
+- **Conditions**: A Player that is not a Development Build is being built while Enable Diagnostics in `VContainerSettings` is on (a warning; `1.1.4+`).
+- **Cause**: VContainer's diagnostics collect a stack trace for every registration. The time to create individuals in the Player grows with the number of registrations (the value depends on the machine and the project).
+- **How to fix**: Turn Enable Diagnostics off in `VContainerSettings`. Turn it on only while you use the Diagnostics window, and check Development Build if you profile a Player with it on. The warning only tells you: your settings are not changed and the build continues.
+- **Common example**: A build for distribution was made with diagnostics left on from development.

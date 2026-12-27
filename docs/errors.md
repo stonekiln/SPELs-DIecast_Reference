@@ -29,7 +29,7 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 - **EventHub・Lifetime 登録**: [SPELS0046](#spels0046)、[SPELS0047](#spels0047)、[SPELS0048](#spels0048)、[SPELS0049](#spels0049)、[SPELS0050](#spels0050)、[SPELS0051](#spels0051)、[SPELS0052](#spels0052)、[SPELS0053](#spels0053)、[SPELS0054](#spels0054)、[SPELS0055](#spels0055)
 - **Input System**: [SPELS0056](#spels0056)、[SPELS0057](#spels0057)
 - **Editor: Mold の事前生成・ビルド**: [SPELS0058](#spels0058)、[SPELS0059](#spels0059)、[SPELS0060](#spels0060)、[SPELS0061](#spels0061)、[SPELS0062](#spels0062)、[SPELS0063](#spels0063)、[SPELS0064](#spels0064)、[SPELS0065](#spels0065)、[SPELS0066](#spels0066)、[SPELS0067](#spels0067)、[SPELS0068](#spels0068)、[SPELS0069](#spels0069)、[SPELS0070](#spels0070)、[SPELS0071](#spels0071)、[SPELS0072](#spels0072)、[SPELS0073](#spels0073)、[SPELS0074](#spels0074)、[SPELS0075](#spels0075)、[SPELS0076](#spels0076)、[SPELS0077](#spels0077)、[SPELS0078](#spels0078)、[SPELS0079](#spels0079)、[SPELS0080](#spels0080)、[SPELS0081](#spels0081)、[SPELS0082](#spels0082)
-- **Editor: 設定・プレビュー・Input System 生成**: [SPELS0083](#spels0083)、[SPELS0084](#spels0084)、[SPELS0085](#spels0085)、[SPELS0086](#spels0086)、[SPELS0087](#spels0087)、[SPELS0088](#spels0088)、[SPELS0089](#spels0089)、[SPELS0090](#spels0090)、[SPELS0091](#spels0091)、[SPELS0092](#spels0092)、[SPELS0093](#spels0093)、[SPELS0094](#spels0094)、[SPELS0095](#spels0095)、[SPELS0096](#spels0096)、[SPELS0097](#spels0097)
+- **Editor: 設定・プレビュー・Input System 生成**: [SPELS0083](#spels0083)、[SPELS0084](#spels0084)、[SPELS0085](#spels0085)、[SPELS0086](#spels0086)、[SPELS0087](#spels0087)、[SPELS0088](#spels0088)、[SPELS0089](#spels0089)、[SPELS0090](#spels0090)、[SPELS0091](#spels0091)、[SPELS0092](#spels0092)、[SPELS0093](#spels0093)、[SPELS0094](#spels0094)、[SPELS0095](#spels0095)、[SPELS0096](#spels0096)、[SPELS0097](#spels0097)、[SPELS0098](#spels0098)
 
 ---
 
@@ -919,3 +919,12 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 - **原因**: 利用者が自分で書いた同名のファイルを無断で上書きしないため。
 - **直し方**: 自分のファイルなら名前を変える。要らないなら削除してから生成する。
 - **よくある例**: 同じ名前の自作の `*InputEvents.cs` があった。
+
+### SPELS0098 {#spels0098}
+
+`VContainer diagnostics (EnableDiagnostics in VContainerSettings) is on for a Player build that is not a Development build. ...`
+
+- **発生条件**: Development Build でない Player をビルドするとき、`VContainerSettings` の Enable Diagnostics が on（警告。`1.1.4+`）。
+- **原因**: VContainer の診断は、登録ごとにスタックトレースを集める。Player の個体生成の時間が、登録数に比例して増える（値は環境とプロジェクトで変わる）。
+- **直し方**: `VContainerSettings` の Enable Diagnostics を off にする。診断ウィンドウを使うあいだだけ on にし、on のまま Player を計測するときは Development Build にする。警告は知らせるだけで、設定は変わらず、ビルドも止まらない。
+- **よくある例**: 開発中に on にしたまま、配布用のビルドを作った。

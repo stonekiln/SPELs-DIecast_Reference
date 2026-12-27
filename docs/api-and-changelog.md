@@ -106,6 +106,8 @@ Editor と Development ビルドでのみ `ProfilerCategory.Scripts` として�
 
 ::: tip 計測時の注意
 VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにスタックトレースを取得します（Player ビルドでも有効になり得ます）。SPELs-DIecast の処理時間を計測するときは、**`EnableDiagnostics` の on / off 両方で確認してください**。
+
+配布するビルドでは `EnableDiagnostics` を off にしてください。`1.1.4+` は、on のまま Development Build でない Player をビルドすると警告（[`SPELS0098`](/errors#spels0098)）を出します。設定は変えず、ビルドも止めません。
 :::
 
 ---
@@ -118,6 +120,7 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
+| **`1.1.4`** | 依存の **VContainer が `1.19.0`** になりました（`manifest.json` に `jp.hadashikick.vcontainer` を直接書いている場合は `1.19.0` に揃えてください）。`Factory` の呼び出しと使用開始の完了通知の内部を組み直し、呼び出しの段を減らしました（効くのは主に `EnableDiagnostics` が on のとき）。診断が on のまま Development Build でない Player をビルドすると警告（[`SPELS0098`](/errors#spels0098)）が出ます。Play Mode のテストのたびに空の Catalog が残る不具合を修正しました。公開 API は変わりません。 | `5`（再生成不要） |
 | **`1.1.3`** | **`1.1.2` は、Input System（`com.unity.inputsystem`）が入っているプロジェクトでコンパイルできない**（`CS0122: 'SpelsMessage' is inaccessible`）ため、`1.1.3` に更新してください。`InternalsVisibleTo` の漏れの修正のみで、公開 API・挙動変更なし。Input System を使わないプロジェクトには影響なし。 | `5`（再生成不要） |
 | **`1.1.2`** | 例外・Console のメッセージと Editor の案内を**英語化**し、`SPELS0007` 形式の ID と解説ページ（[Error Reference](/errors)）の URL を付与。メッセージを `Contains` で調べるテスト・ログ監視は、ID で調べる形に直す。公開 API・挙動変更なし。 | `5`（再生成不要） |
 | **`1.1.1`** | セキュリティ・堅牢性修正（Input 生成物のエスケープ・手書きファイル保護、`IReadOnlyList` 読み取り専用ラッパー化等）。挙動・API 変更なし。 | `5`（再生成不要） |

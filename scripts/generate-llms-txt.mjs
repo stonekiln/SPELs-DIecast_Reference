@@ -127,7 +127,7 @@ function main() {
     '',
     '- Package: `com.stonekiln.spels-diecast` (`1.1+`, OpenUPM)',
     '- Target Unity: `Unity 6 (6000.3+)`',
-    '- Dependencies: `jp.hadashikick.vcontainer: 1.18.0`, `org.nuget.r3: 1.3.1`, `com.unity.modules.ui: 1.0.0` (`com.cysharp.r3` optional)',
+    '- Dependencies: `jp.hadashikick.vcontainer: 1.19.0`, `org.nuget.r3: 1.3.1`, `com.unity.modules.ui: 1.0.0` (`com.cysharp.r3` optional)',
     '- Repository: https://github.com/stonekiln/SPELs-DIecast',
     `- Reference Site: ${baseUrl}/`,
     '- License: MIT',
