@@ -30,6 +30,7 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **Input System**: [SPELS0056](#spels0056), [SPELS0057](#spels0057)
 - **Editor: Mold pre-baking and builds**: [SPELS0058](#spels0058), [SPELS0059](#spels0059), [SPELS0060](#spels0060), [SPELS0061](#spels0061), [SPELS0062](#spels0062), [SPELS0063](#spels0063), [SPELS0064](#spels0064), [SPELS0065](#spels0065), [SPELS0066](#spels0066), [SPELS0067](#spels0067), [SPELS0068](#spels0068), [SPELS0069](#spels0069), [SPELS0070](#spels0070), [SPELS0071](#spels0071), [SPELS0072](#spels0072), [SPELS0073](#spels0073), [SPELS0074](#spels0074), [SPELS0075](#spels0075), [SPELS0076](#spels0076), [SPELS0077](#spels0077), [SPELS0078](#spels0078), [SPELS0079](#spels0079), [SPELS0080](#spels0080), [SPELS0081](#spels0081), [SPELS0082](#spels0082)
 - **Editor: settings, preview, and Input System generation**: [SPELS0083](#spels0083), [SPELS0084](#spels0084), [SPELS0085](#spels0085), [SPELS0086](#spels0086), [SPELS0087](#spels0087), [SPELS0088](#spels0088), [SPELS0089](#spels0089), [SPELS0090](#spels0090), [SPELS0091](#spels0091), [SPELS0092](#spels0092), [SPELS0093](#spels0093), [SPELS0094](#spels0094), [SPELS0095](#spels0095), [SPELS0096](#spels0096), [SPELS0097](#spels0097), [SPELS0098](#spels0098)
+- **Generated folder, checks and output (1.2.0)**: [SPELS0099](#spels0099), [SPELS0100](#spels0100), [SPELS0101](#spels0101), [SPELS0102](#spels0102), [SPELS0103](#spels0103), [SPELS0104](#spels0104), [SPELS0105](#spels0105), [SPELS0106](#spels0106), [SPELS0107](#spels0107), [SPELS0108](#spels0108), [SPELS0111](#spels0111), [SPELS0112](#spels0112), [SPELS0113](#spels0113), [SPELS0114](#spels0114), [SPELS0115](#spels0115)
 
 ---
 
@@ -67,7 +68,7 @@ The table that assigns IDs (including the management of retired numbers) is in t
 `{Mold}: The Mold's scope type is not set.`
 
 - **Conditions**: The Mold Prefab has no scope type (a type derived from `LifetimeObject`) set. It appears when registering a Spawner, when validating a placed Mold, and when validating a Mold a Factory references.
-- **Cause**: The "Scope type" in the Mold's Inspector is still empty. It is required for a Mold created with a Factory and for a Mold placed in a scene.
+- **Cause**: The "Scope type" in the Mold's Inspector is still empty. It is required for a Mold created with a Factory and for a Mold placed in a scene. In `1.2.0+`, **Validate Molds** reports a Mold that is neither (such as the base of a prefab variant) as information.
 - **How to fix**: Select the source Prefab and choose the scope type in the MoldMetadata Inspector.
 - **Common example**: You forgot to choose the scope type of a newly made Mold.
 
@@ -928,3 +929,140 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **Cause**: VContainer's diagnostics collect a stack trace for every registration. The time to create individuals in the Player grows with the number of registrations (the value depends on the machine and the project).
 - **How to fix**: Turn Enable Diagnostics off in `VContainerSettings`. Turn it on only while you use the Diagnostics window, and check Development Build if you profile a Player with it on. The warning only tells you: your settings are not changed and the build continues.
 - **Common example**: A build for distribution was made with diagnostics left on from development.
+
+## Generated Folder, Checks and Output (1.2.0)
+
+### SPELS0099 {#spels0099}
+
+`The generated folder and the Mold folder ({root}) cannot contain each other.`
+
+- **Conditions**: When saving `generatedRoot` or `prefabRoot`, one folder would contain the other (`1.2.0+`).
+- **Cause**: Generated files and Molds mixed in one place would be treated as Molds.
+- **How to fix**: Move one of them outside the other.
+- **Common example**: Choosing a `Generated` folder under the Mold folder.
+
+### SPELS0100 {#spels0100}
+
+`The generated folder cannot be inside a folder named "{segment}", because Unity excludes it from the build or always includes it.`
+
+- **Conditions**: `generatedRoot` is inside a special folder such as `Resources` or `Editor` (`1.2.0+`).
+- **Cause**: Unity leaves such folders out of builds or always includes them.
+- **How to fix**: Choose an ordinary folder.
+- **Common example**: Choosing `Assets/Game/Resources/Generated`.
+
+### SPELS0101 {#spels0101}
+
+`The generated folder cannot contain "{segment}", because Unity does not import folders with this name.`
+
+- **Conditions**: A part of `generatedRoot` has a name Unity does not import, such as one ending in `~` or starting with `.` (`1.2.0+`).
+- **Cause**: Catalogs in such folders do not get into builds.
+- **How to fix**: Use a name Unity imports.
+- **Common example**: Choosing `Assets/Generated~`.
+
+### SPELS0102 {#spels0102}
+
+`The generated folder cannot contain "{segment}", because the name is not valid on every platform.`
+
+- **Conditions**: A part of `generatedRoot` has a name that is not valid on other operating systems (`1.2.0+`).
+- **Cause**: It works on one machine and fails on another or on CI.
+- **How to fix**: Use a name valid everywhere.
+- **Common example**: Using a name such as `Assets/Gen:1`.
+
+### SPELS0103 {#spels0103}
+
+`Specify a folder inside the project, relative to its root (for example: Docs/spels). Folders managed by Unity or git cannot be used.`
+
+- **Conditions**: `ai.outputRoot` points outside the project, is absolute, or is a folder such as `Library`, `Logs`, `Temp` or `.git` (`1.2.0+`).
+- **Cause**: Output is written to a folder you manage inside the project.
+- **How to fix**: Give a path relative to the project root.
+- **Common example**: Choosing `Logs/spels-ai`.
+
+### SPELS0104 {#spels0104}
+
+`The generated assets cannot be moved, so nothing was changed. {reasons}`
+
+- **Conditions**: Changing `generatedRoot` and some catalog cannot be moved (`1.2.0+`). Nothing changes.
+- **Cause**: An asset with the same name already exists at the destination, or the destination cannot be created.
+- **How to fix**: Fix the files named in the reasons and save again.
+- **Common example**: A `Catalog_*.asset` placed by hand at the destination.
+
+### SPELS0105 {#spels0105}
+
+`The generated assets could not be moved back after a failure. Move them by hand in the Project window: {paths}`
+
+- **Conditions**: A move failed partway and moving back failed too (`1.2.0+`).
+- **Cause**: Usually a reason outside Unity, such as a locked file.
+- **How to fix**: Move the listed assets back in the Project window, not in Explorer (which changes GUIDs).
+- **Common example**: Another process had a file open.
+
+### SPELS0106 {#spels0106}
+
+`{file} cannot be read, so it was not overwritten. Fix or delete the file, then save again: {reason}`
+
+- **Conditions**: Saving settings while the settings file is broken (`1.2.0+`).
+- **Cause**: So that saving from the window does not destroy content you could fix by hand.
+- **How to fix**: Fix or delete the file, then save again.
+- **Common example**: Saving while merge conflict markers remain in the JSON.
+
+### SPELS0107 {#spels0107}
+
+`{file}: {name} is invalid, so {fallback} is used: {reason}`
+
+- **Conditions**: A value in the settings file cannot be used (logged as an error, `1.2.0+`).
+- **Cause**: A wrong type or an unusable path.
+- **How to fix**: Fix the value with the shown name.
+- **Common example**: Writing a boolean as a string, such as `"ai.enabled": "yes"`.
+
+### SPELS0108 {#spels0108}
+
+`{scene}: A catalog for this scene is outside the generated folder: {path}. A new one is created at {path}.`
+
+- **Conditions**: A catalog of the scene remains outside the current `generatedRoot` (warning, `1.2.0+`).
+- **Cause**: It was moved by hand, or only the settings file was edited.
+- **How to fix**: Delete the old catalog if you do not need it, or move it into the generated folder. It is never deleted automatically.
+- **Common example**: Editing `generatedRoot` in `SPELs-DIecast.json` directly.
+
+### SPELS0111 {#spels0111}
+
+`{Mold}: {object}: {Type} could not be injected because {type} could not be resolved in {Scope} or its parents. ...`
+
+- **Conditions**: A dependency cannot be resolved inside `Injection` (warning; the exception itself is thrown unchanged, `1.2.0+`).
+- **Cause**: The type is not registered in that scope or a parent, or the Mold is spawned under an unexpected parent.
+- **How to fix**: Register the type in the `Install` of the scope that should own it, and check the parent that spawns the Mold.
+- **Common example**: Registering a service needed by a child in a sibling scope.
+
+### SPELS0112 {#spels0112}
+
+`{asset}: {object}.{field}: The referenced object is missing (it was deleted, or its file was not imported).`
+
+- **Conditions**: **Validate Molds** finds a serialized reference whose target is gone (`1.2.0+`).
+- **Cause**: The target was deleted, or its file was not imported.
+- **How to fix**: Reassign the reference or restore the target.
+- **Common example**: Opening on another machine a prefab that refers to an asset not in Git.
+
+### SPELS0113 {#spels0113}
+
+`{asset}: {object}.{field}: No object is assigned.`
+
+- **Conditions**: **Validate Molds** finds an unassigned reference in your own script (information, only in the JSON report, `1.2.0+`).
+- **Cause**: It may be optional or forgotten; SPELs-DIecast cannot tell.
+- **How to fix**: Assign it if it is required; otherwise leave it.
+- **Common example**: Destroying the target before saving, which saved an empty reference.
+
+### SPELS0114 {#spels0114}
+
+`The AI support output is off. Turn it on in Project Settings > SPELs-DIecast, or set ai.enabled in {file}.`
+
+- **Conditions**: Running `MoldBatch.Export` while `ai.enabled` is off (`1.2.0+`).
+- **Cause**: AI output is off by default.
+- **How to fix**: Turn it on in Project Settings or write `"ai.enabled": true` in the settings file.
+- **Common example**: Calling Export on CI without turning it on.
+
+### SPELS0115 {#spels0115}
+
+`-spelsReport needs a file path.`
+
+- **Conditions**: No path follows `-spelsReport` (`1.2.0+`).
+- **Cause**: The argument is missing.
+- **How to fix**: Add a path, as in `-spelsReport Logs/spels.json`.
+- **Common example**: Writing `-spelsReport -quit`.

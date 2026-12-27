@@ -30,6 +30,7 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 - **Input System**: [SPELS0056](#spels0056)、[SPELS0057](#spels0057)
 - **Editor: Mold の事前生成・ビルド**: [SPELS0058](#spels0058)、[SPELS0059](#spels0059)、[SPELS0060](#spels0060)、[SPELS0061](#spels0061)、[SPELS0062](#spels0062)、[SPELS0063](#spels0063)、[SPELS0064](#spels0064)、[SPELS0065](#spels0065)、[SPELS0066](#spels0066)、[SPELS0067](#spels0067)、[SPELS0068](#spels0068)、[SPELS0069](#spels0069)、[SPELS0070](#spels0070)、[SPELS0071](#spels0071)、[SPELS0072](#spels0072)、[SPELS0073](#spels0073)、[SPELS0074](#spels0074)、[SPELS0075](#spels0075)、[SPELS0076](#spels0076)、[SPELS0077](#spels0077)、[SPELS0078](#spels0078)、[SPELS0079](#spels0079)、[SPELS0080](#spels0080)、[SPELS0081](#spels0081)、[SPELS0082](#spels0082)
 - **Editor: 設定・プレビュー・Input System 生成**: [SPELS0083](#spels0083)、[SPELS0084](#spels0084)、[SPELS0085](#spels0085)、[SPELS0086](#spels0086)、[SPELS0087](#spels0087)、[SPELS0088](#spels0088)、[SPELS0089](#spels0089)、[SPELS0090](#spels0090)、[SPELS0091](#spels0091)、[SPELS0092](#spels0092)、[SPELS0093](#spels0093)、[SPELS0094](#spels0094)、[SPELS0095](#spels0095)、[SPELS0096](#spels0096)、[SPELS0097](#spels0097)、[SPELS0098](#spels0098)
+- **1.2.0 の生成先・検査・出力**: [SPELS0099](#spels0099)、[SPELS0100](#spels0100)、[SPELS0101](#spels0101)、[SPELS0102](#spels0102)、[SPELS0103](#spels0103)、[SPELS0104](#spels0104)、[SPELS0105](#spels0105)、[SPELS0106](#spels0106)、[SPELS0107](#spels0107)、[SPELS0108](#spels0108)、[SPELS0111](#spels0111)、[SPELS0112](#spels0112)、[SPELS0113](#spels0113)、[SPELS0114](#spels0114)、[SPELS0115](#spels0115)
 
 ---
 
@@ -67,7 +68,7 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 `{Mold}: The Mold's scope type is not set.`
 
 - **発生条件**: Mold の Prefab にスコープ型（`LifetimeObject` の派生型）が設定されていないとき。Spawner の登録時、置いた Mold の検査時、Factory が参照する Mold の検査時に出る。
-- **原因**: Mold の Inspector の「スコープ型」が空のまま。Factory で生成する Mold と、シーンに置く Mold では必須。
+- **原因**: Mold の Inspector の「スコープ型」が空のまま。Factory で生成する Mold と、シーンに置く Mold では必須。`1.2.0+` の **Validate Molds** は、どちらでもない Mold（Prefab Variant の元など）の未設定を、情報として知らせる。
 - **直し方**: 元の Prefab を選び、MoldMetadata の Inspector でスコープ型を選ぶ。
 - **よくある例**: 新しく作った Mold のスコープ型を選び忘れた。
 
@@ -928,3 +929,140 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 - **原因**: VContainer の診断は、登録ごとにスタックトレースを集める。Player の個体生成の時間が、登録数に比例して増える（値は環境とプロジェクトで変わる）。
 - **直し方**: `VContainerSettings` の Enable Diagnostics を off にする。診断ウィンドウを使うあいだだけ on にし、on のまま Player を計測するときは Development Build にする。警告は知らせるだけで、設定は変わらず、ビルドも止まらない。
 - **よくある例**: 開発中に on にしたまま、配布用のビルドを作った。
+
+## 1.2.0 の生成先・検査・出力
+
+### SPELS0099 {#spels0099}
+
+`The generated folder and the Mold folder ({root}) cannot contain each other.`
+
+- **発生条件**: `generatedRoot` か `prefabRoot` を保存するときに、2 つのフォルダが入れ子になるとき（`1.2.0+`）。
+- **原因**: 生成物と Mold が同じ場所に混ざると、生成物が Mold として扱われる。
+- **直し方**: どちらかを、もう一方の外のフォルダにする。
+- **よくある例**: Mold フォルダの下に `Generated` を作って指定した。
+
+### SPELS0100 {#spels0100}
+
+`The generated folder cannot be inside a folder named "{segment}", because Unity excludes it from the build or always includes it.`
+
+- **発生条件**: `generatedRoot` が `Resources`・`Editor` などの特別なフォルダの中のとき（`1.2.0+`）。
+- **原因**: 特別なフォルダの中身は、ビルドから除かれるか、常に含まれる。
+- **直し方**: 通常のフォルダを指定する。
+- **よくある例**: `Assets/Game/Resources/Generated` を指定した。
+
+### SPELS0101 {#spels0101}
+
+`The generated folder cannot contain "{segment}", because Unity does not import folders with this name.`
+
+- **発生条件**: `generatedRoot` の途中に、`~` で終わる、`.` で始まるなど、Unity が取り込まない名前があるとき（`1.2.0+`）。
+- **原因**: 取り込まれないフォルダのカタログは、ビルドに入らない。
+- **直し方**: 取り込まれる名前にする。
+- **よくある例**: `Assets/Generated~` を指定した。
+
+### SPELS0102 {#spels0102}
+
+`The generated folder cannot contain "{segment}", because the name is not valid on every platform.`
+
+- **発生条件**: `generatedRoot` の途中に、ほかの OS で使えない名前があるとき（`1.2.0+`）。
+- **原因**: 1 台の PC で動いても、別の PC や CI で失敗する。
+- **直し方**: どの OS でも使える名前にする。
+- **よくある例**: `Assets/Gen:1` のような名前を指定した。
+
+### SPELS0103 {#spels0103}
+
+`Specify a folder inside the project, relative to its root (for example: Docs/spels). Folders managed by Unity or git cannot be used.`
+
+- **発生条件**: `ai.outputRoot` に、プロジェクトの外、絶対パス、`Library`・`Logs`・`Temp`・`.git` などを指定したとき（`1.2.0+`）。
+- **原因**: 出力は、プロジェクトの中の、利用者が管理するフォルダに書く。
+- **直し方**: プロジェクトのルートから見た相対パスにする。
+- **よくある例**: `Logs/spels-ai` を指定した。
+
+### SPELS0104 {#spels0104}
+
+`The generated assets cannot be moved, so nothing was changed. {reasons}`
+
+- **発生条件**: `generatedRoot` を変えたときに、移せないカタログがあるとき（`1.2.0+`）。何も変えない。
+- **原因**: 移動先に同じ名前の資産がある、移動先が作れない、など。
+- **直し方**: 理由に出たファイルを直してから、もう一度保存する。
+- **よくある例**: 移動先に、手で置いた `Catalog_*.asset` があった。
+
+### SPELS0105 {#spels0105}
+
+`The generated assets could not be moved back after a failure. Move them by hand in the Project window: {paths}`
+
+- **発生条件**: 移動の途中で失敗し、戻す移動も失敗したとき（`1.2.0+`）。
+- **原因**: ファイルのロックなど、Unity の外の理由が多い。
+- **直し方**: 表示されたパスの資産を、Project ウィンドウで元の場所へ移す。Explorer では移さない（GUID が変わる）。
+- **よくある例**: ほかのプロセスがファイルを開いていた。
+
+### SPELS0106 {#spels0106}
+
+`{file} cannot be read, so it was not overwritten. Fix or delete the file, then save again: {reason}`
+
+- **発生条件**: 設定ファイルが壊れている状態で、設定を保存しようとしたとき（`1.2.0+`）。
+- **原因**: 手で直せる内容を、画面の保存で消さないため。
+- **直し方**: ファイルを直すか削除してから、もう一度保存する。
+- **よくある例**: マージの衝突の印が残った JSON を保存した。
+
+### SPELS0107 {#spels0107}
+
+`{file}: {name} is invalid, so {fallback} is used: {reason}`
+
+- **発生条件**: 設定ファイルの値が使えないとき（エラー表示。`1.2.0+`）。
+- **原因**: 型の誤りや、使えないパス。
+- **直し方**: 表示された名前の値を直す。
+- **よくある例**: `"ai.enabled": "yes"` のように、真偽値を文字列で書いた。
+
+### SPELS0108 {#spels0108}
+
+`{scene}: A catalog for this scene is outside the generated folder: {path}. A new one is created at {path}.`
+
+- **発生条件**: シーンのカタログが、今の `generatedRoot` の外に残っているとき（警告。`1.2.0+`）。
+- **原因**: 手で移した、または設定ファイルだけを書き換えた。
+- **直し方**: 古いカタログが不要なら削除する。使うなら、設定の生成先へ移す。自動では消さない。
+- **よくある例**: `SPELs-DIecast.json` の `generatedRoot` を直接書き換えた。
+
+### SPELS0111 {#spels0111}
+
+`{Mold}: {object}: {Type} could not be injected because {type} could not be resolved in {Scope} or its parents. ...`
+
+- **発生条件**: `Injection` の中で、依存の型を解決できずに失敗したとき（警告。例外はそのまま出る。`1.2.0+`）。
+- **原因**: 必要な型が、そのスコープか親で登録されていない、または Mold が想定と違う親の下で生成された。
+- **直し方**: 表示された部品が受け取る型を、持つべきスコープの `Install` で登録する。生成する親も確かめる。
+- **よくある例**: 子のスコープで使うサービスを、兄弟のスコープに登録した。
+
+### SPELS0112 {#spels0112}
+
+`{asset}: {object}.{field}: The referenced object is missing (it was deleted, or its file was not imported).`
+
+- **発生条件**: **Validate Molds** で、シリアライズされた参照の先が無いとき（`1.2.0+`）。
+- **原因**: 参照先を削除した、または参照先のファイルが取り込まれていない。
+- **直し方**: 参照を付け直すか、参照先を戻す。
+- **よくある例**: Git に入れていないアセットを参照した Prefab を、別の PC で開いた。
+
+### SPELS0113 {#spels0113}
+
+`{asset}: {object}.{field}: No object is assigned.`
+
+- **発生条件**: **Validate Molds** で、利用者のスクリプトの参照が空のとき（情報。JSON にだけ載る。`1.2.0+`）。
+- **原因**: 任意の参照か、付け忘れ。SPELs からは区別できない。
+- **直し方**: 必要な参照なら付ける。任意なら、そのままでよい。
+- **よくある例**: 保存の前に参照先を破棄して、空のまま保存した。
+
+### SPELS0114 {#spels0114}
+
+`The AI support output is off. Turn it on in Project Settings > SPELs-DIecast, or set ai.enabled in {file}.`
+
+- **発生条件**: `MoldBatch.Export` を、`ai.enabled` が off のまま実行したとき（`1.2.0+`）。
+- **原因**: AI 向けの出力は、既定で off。
+- **直し方**: Project Settings で有効にするか、設定ファイルに `"ai.enabled": true` を書く。
+- **よくある例**: CI で有効化せずに Export を呼んだ。
+
+### SPELS0115 {#spels0115}
+
+`-spelsReport needs a file path.`
+
+- **発生条件**: `-spelsReport` の後にパスがないとき（`1.2.0+`）。
+- **原因**: 引数の書き忘れ。
+- **直し方**: `-spelsReport Logs/spels.json` のように、パスを続ける。
+- **よくある例**: `-spelsReport -quit` のように書いた。

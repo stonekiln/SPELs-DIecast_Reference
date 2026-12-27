@@ -111,13 +111,13 @@ export default defineConfig({
     ['link', { rel: 'apple-touch-icon', href: `${BASE}apple-touch-icon.png` }],
     ['meta', { name: 'theme-color', content: '#14202e' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:title', content: 'SPELs-DIecast Reference (1.1+)' }],
+    ['meta', { property: 'og:title', content: 'SPELs-DIecast Reference (1.2+)' }],
     [
       'meta',
       {
         property: 'og:description',
         content:
-          'com.stonekiln.spels-diecast (1.1+) 公式技術リファレンス — Scopes / Prefabs / Events / Lifetimes',
+          'com.stonekiln.spels-diecast (1.2+) 公式技術リファレンス — Scopes / Prefabs / Events / Lifetimes',
       },
     ],
     // 共有時のカード画像(OGP)。クローラは絶対 URL を要求する。
@@ -232,7 +232,7 @@ export default defineConfig({
       lang: 'ja',
       title: 'SPELs-DIecast',
       description:
-        'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク (1.1+)',
+        'Unity 6 (6000.3+) 向け 個体DIスコープ・Mold事前生成・型付きイベント・プーリング統合フレームワーク (1.2+)',
       themeConfig: {
         nav: referenceNavigation('ja', 'header'),
         sidebar: referenceNavigation('ja'),
@@ -251,7 +251,7 @@ export default defineConfig({
         returnToTopLabel: 'ページ先頭へ戻る',
         langMenuLabel: '言語を切り替え',
         footer: {
-          message: `Released under the MIT License — com.stonekiln.spels-diecast (1.1+) · AI向けテキスト: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
+          message: `Released under the MIT License — com.stonekiln.spels-diecast (1.2+) · AI向けテキスト: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
           copyright: 'Copyright © stonekiln',
         },
       },
@@ -273,7 +273,7 @@ export default defineConfig({
         langMenuLabel: 'Change language',
         docFooter: { prev: 'Previous page', next: 'Next page' },
         footer: {
-          message: `Released under the MIT License — com.stonekiln.spels-diecast (1.1+) · For AI / LLMs: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt (JA)</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
+          message: `Released under the MIT License — com.stonekiln.spels-diecast (1.2+) · For AI / LLMs: <a href="${BASE}llms-full.txt" target="_blank" rel="noopener">llms-full.txt (JA)</a> / <a href="${BASE}llms.txt" target="_blank" rel="noopener">llms.txt</a>`,
           copyright: 'Copyright © stonekiln',
         },
       },

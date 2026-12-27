@@ -1,11 +1,11 @@
 ---
 title: Overview
-description: Overview of SPELs-DIecast (com.stonekiln.spels-diecast 1.1+), a minimal code example, when it fits and when it does not, the advantages and disadvantages of combining dependency injection with event-driven programming, the four pillars, and a guide to the documentation.
+description: Overview of SPELs-DIecast (com.stonekiln.spels-diecast 1.2+), a minimal code example, when it fits and when it does not, the advantages and disadvantages of combining dependency injection with event-driven programming, the four pillars, and a guide to the documentation.
 ---
 
 # SPELs-DIecast Reference
 
-**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.1+`, MIT License) is a Unity framework (**Unity 6, `6000.3+`**) for **organizing the management of many kinds of objects, and the interactions between them, with dependency injection (DI) and event-driven, reactive programming.** It handles per-Prefab DI scopes, creation with typed arguments, typed event messaging, and pooling together. Internally it uses **VContainer** (`1.19.0`) for DI and **R3** (`1.3.1`) for events, and both are installed automatically.
+**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.2+`, MIT License) is a Unity framework (**Unity 6, `6000.3+`**) for **organizing the management of many kinds of objects, and the interactions between them, with dependency injection (DI) and event-driven, reactive programming.** It handles per-Prefab DI scopes, creation with typed arguments, typed event messaging, and pooling together. Internally it uses **VContainer** (`1.19.0`) for DI and **R3** (`1.3.1`) for events, and both are installed automatically.
 
 > The name **SPEL** comes from the four pillars (**S**copes / **P**refabs / **E**vents / **L**ifetimes). In code you use only four namespaces: **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`**.
 
