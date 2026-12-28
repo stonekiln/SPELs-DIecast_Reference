@@ -1,11 +1,11 @@
 ---
 title: Scopes & Ownership（個体DIスコープと破棄責任）
-description: DIecast.Scopes でのスコープ定義（Install / Register）、IInjectable による注入、別 Canvas へ移動した UI の LifetimeOwnership.Track 追跡。
+description: DIecast.Scopes でのスコープ定義（Install / Register）、IInjectable による注入、別 Canvas へ移動した UI の IOwnershipTracker による追跡。
 ---
 
 # Scopes & Ownership（個体DIスコープと破棄責任）
 
-`DIecast.Scopes` では、**「個体ごとの DI 登録（`Install` / `Register`）」「部品への注入（`IInjectable`）」「別 `Canvas` へ移した UI の破棄追跡（`LifetimeOwnership.Track`）」** の 3 つを扱います。
+`DIecast.Scopes` では、**「個体ごとの DI 登録（`Install` / `Register`）」「部品への注入（`IInjectable`）」「別 `Canvas` へ移した UI の破棄追跡（`IOwnershipTracker`）」** の 3 つを扱います。
 
 ---
 
@@ -121,17 +121,17 @@ namespace MyApp.Notifications
 
 ---
 
-## 3. 別 `Canvas` へ移した UI を追跡する（`LifetimeOwnership.Track`）
+## 3. 別 `Canvas` へ移した UI を追跡する（`IOwnershipTracker`、`1.3.0+`） {#ownership}
 
 ツールチップやポップアップを最前面に表示するため、元の個体の `Transform` から切り離して別 `Canvas` 直下へ `SetParent` すると、元の個体が非表示・破棄されたときに移動先の UI だけ取り残される問題が起きます。
 
-`LifetimeOwnership` は各スコープに自動登録されています。移動した（または追加生成した）`GameObject` を `ownership.Track(target)` に渡すと、表示切替と最終破棄が個体本体と同期します。
+`IOwnershipTracker` は各スコープに自動登録されています。移動した（または追加生成した）`GameObject` を `tracker.Track(target)` に渡すと、表示切替と最終破棄を個体に預けられます。
 
 ```mermaid
 flowchart TB
-    Host["WidgetLifetime (LifetimeObject)\n+ LifetimeOwnership"]
-    Body["Widget 本体 GameObject\n(生成時に自動 Track 済)"]
-    Popup["別 Canvas へ移した Popup UI\nownership.Track(popupObject)"]
+    Host["WidgetLifetime (LifetimeObject)\n+ IOwnershipTracker"]
+    Body["Widget 本体 GameObject\n(生成時に自動で預かる)"]
+    Popup["別 Canvas へ移した Popup UI\ntracker.Track(popupObject)"]
 
     Host == "SetActive 同期 & 最終 Destroy" ==> Body
     Host == "SetActive 同期 & 最終 Destroy" ==> Popup
@@ -148,27 +148,39 @@ namespace MyApp.Widgets
         [SerializeField] GameObject detachedTooltipRoot;
         [SerializeField] Transform overlayCanvasTransform;
 
-        LifetimeOwnership ownership;
-        bool tracked;
-
         public void Injection(InjectableResolver resolver)
         {
-            resolver.Inject(out ownership);
+            resolver.Inject(out IOwnershipTracker tracker);
+            if (detachedTooltipRoot == null || overlayCanvasTransform == null) return;
 
-            // 開始フェーズ中に初回のみ移動して Track 登録する
-            if (!tracked && detachedTooltipRoot != null && overlayCanvasTransform != null)
-            {
-                detachedTooltipRoot.transform.SetParent(overlayCanvasTransform, worldPositionStays: false);
-                ownership.Track(detachedTooltipRoot);
-                tracked = true;
-            }
+            detachedTooltipRoot.transform.SetParent(overlayCanvasTransform, worldPositionStays: false);
+            // 同じ指定で預け直しても何も起きないので、再利用のたびに呼んでよい
+            tracker.Track(detachedTooltipRoot);
         }
     }
 }
 ```
 
-### `Track(GameObject)` 呼び出し時の動作契約
+### 預ける期間と表示
 
-1. **呼んだその場で一旦非表示になる**: `Track` を呼んだ時点で `activeSelf == true` のオブジェクトは即座に `SetActive(false)` へ揃えられます。そのため上の例のように**使用開始フェーズ（`Injection` 等）の中で呼ぶ**と、開始完了時（表示有効化フェーズ）に本体と同時に `SetActive(true)` になります（既に Active 中の個体から途中呼び出しした場合は自動で再表示されないため、必要なら呼び出し側で表示制御してください）。重複登録は無視されます。
-2. **返却・再利用時の同期**: `PooledFactory` で返却されたときは `SetActive(false)` のみで `Destroy` されず、次回の貸出でそのまま再利用されます。
-3. **最終破棄時の `Destroy`**: 非プール `Factory` の終了時、`DestroyRequest` 時、またはプール破棄時に、追跡中の全 `GameObject` が自動的に `Object.Destroy` されます。
+`Track(target, lifetime, visibility)` の 2 つの指定は省略でき、既定は `OwnedLifetime.Scope` と `OwnedVisibility.Follow` です。
+
+| `OwnedLifetime` | 破棄する時点 |
+|---|---|
+| `Scope`（既定） | 個体（スコープ）を破棄するとき。プールへ返っても残る |
+| `Usage` | 今の使用が終わるとき（プールへの返却を含む）。使用の最中にだけ指定できる（[`SPELS0109`](/errors#spels0109)） |
+
+| `OwnedVisibility` | 個体の表示が変わったとき |
+|---|---|
+| `Follow`（既定） | 表示で active、非表示で inactive にする |
+| `Restore` | 非表示で inactive にし、表示では預けたときの状態へ戻す（閉じたまま始まるポップアップなど） |
+| `Manual` | 表示は変えない。破棄だけを任せる |
+
+- 個体がすでに表示中なら、対象はすぐに今の表示へ合わせられます。
+- 同じ対象を違う指定で預け直すと例外になります（[`SPELS0110`](/errors#spels0110)）。先に `Untrack` で外してください。
+- `Untrack(target)` は預かりを解くだけで、破棄も表示の変更もしません。預かっていなければ `false` を返します。
+- 非プール `Factory` の終了時、`DestroyRequest` 時、プール破棄時には、預かっている全対象を `Object.Destroy` します。
+
+### 旧 `LifetimeOwnership` から移る
+
+`LifetimeOwnership` と `LifetimeObject.ChildObjects` は `1.3.0` で非推奨になりました（`2.0.0` で公開をやめます）。`resolver.Inject(out LifetimeOwnership ownership)` は `1.x` のあいだ動き、`ownership.Track(target)` は以前と同じく、**呼んだその場で対象を非 active にして** 次の表示を待ちます。`IOwnershipTracker.Track(target)` は今の表示へ合わせるので、表示中に預けるコードを移すときは、この違いを確かめてください。
