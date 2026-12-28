@@ -12,6 +12,7 @@
 | `builder.RegisterPooled<TScope>(...)` | `builder.Register().Inject(out pooledFactory, maxRetained: 64)` |
 | `ActionFactory<...>` | `Factory<Action<...>>` / `Factory<Func<..., TResult>>` |
 | `ReleaseRequest` / `hub.Release` | `EndRequest` / `hub.End` |
+| `LifetimeOwnership` / `ownership.Track` / `ChildObjects`（`1.3.0` で非推奨） | `IOwnershipTracker` を `Inject` して `Track` / `Untrack`（`1.3.0+`） |
 
 - プール有無はフィールドの型（`Factory<TDelegate>` vs `PooledFactory<TDelegate>`）で決まります。`maxRetained` は `PooledFactory` の `Inject` 呼び出しにのみ指定します（1 以上、既定 64）。
 
