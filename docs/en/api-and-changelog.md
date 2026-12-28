@@ -15,12 +15,15 @@ This page collects the **public API list (`1.2+`)** that users handle directly i
 
 | Public type | Declaration and inheritance | Main public / `protected` members |
 |---|---|---|
-| `LifetimeObject` | `public abstract class : LifetimeScope` | `IReadOnlyList<GameObject> ChildObjects { get; }`<br>`protected abstract void Install(ContainerInstaller installer)`<br>`protected abstract void Register(ComponentRegister register)` |
+| `LifetimeObject` | `public abstract class : LifetimeScope` | `IReadOnlyList<GameObject> ChildObjects { get; }` (deprecated in `1.3.0`)<br>`protected abstract void Install(ContainerInstaller installer)`<br>`protected abstract void Register(ComponentRegister register)` |
 | `ContainerInstaller` | `public class` | `void Install<T>() where T : IInstaller, new()` |
 | `ComponentRegister` | `public class` | `RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour` |
 | `IInjectable` | `public interface` | `void Injection(InjectableResolver resolver)` |
 | `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`void Inject<T1, T2>(out T1, out T2)` (`1.2.0+`, up to four)<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
-| `LifetimeOwnership` | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
+| `LifetimeOwnership` (deprecated in `1.3.0`) | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
+| `IOwnershipTracker` (`1.3.0+`) | `public interface` | `void Track(GameObject target, OwnedLifetime lifetime = OwnedLifetime.Scope, OwnedVisibility visibility = OwnedVisibility.Follow)`<br>`bool Untrack(GameObject target)` |
+| `OwnedLifetime` (`1.3.0+`) | `public enum` | `Scope`, `Usage` |
+| `OwnedVisibility` (`1.3.0+`) | `public enum` | `Follow`, `Restore`, `Manual` |
 
 ### 1.2 `DIecast.Prefabs`
 
@@ -124,6 +127,7 @@ From `1.0.0` on, we follow **SemVer** (a major version for a change that breaks 
 
 | Version | What to check or migrate | Storage format / regeneration |
 |---|---|---|
+| **`1.3.0`** | Adds `IOwnershipTracker` for targets whose Transform parent has moved ([usage](/en/scopes#ownership)). **`LifetimeOwnership` and `ChildObjects` are deprecated.** `UsageLifetime.Token` and the per-use `LifecycleEventHub` are now created when first used, which reduces allocations per reuse. Input Map leases skip rebuilding when the set of active Maps does not change. Order and notification contracts are unchanged. | `5` (no regeneration) |
 | **`1.2.0`** | Adds Mold checking (**Validate Molds**, headless `MoldBatch`), a configurable generated folder (`generatedRoot`), runtime statistics, optional AI output and bundled documents. **`MoldBaker.GeneratedRoot` changed from a constant to a property.** If you used it where a constant is required (such as an attribute argument), use `MoldSettings.DefaultGeneratedRoot`. | `5` (no regeneration) |
 | **`1.1.4`** | The **VContainer dependency is now `1.19.0`** (if your `manifest.json` references `jp.hadashikick.vcontainer` directly, set it to `1.19.0`). The internals of the `Factory` call and of the completion notifications at the start of use were rebuilt to use fewer call levels (this matters mainly while `EnableDiagnostics` is on). A Player build that is not a Development Build now warns ([`SPELS0098`](/en/errors#spels0098)) if diagnostics are on. Fixed empty Catalogs being left behind on every Play Mode test run. No public API changes. | `5` (no regeneration) |
 | **`1.1.3`** | **`1.1.2` does not compile in a project that has the Input System (`com.unity.inputsystem`)** (`CS0122: 'SpelsMessage' is inaccessible`), so update to `1.1.3`. It only fixes a missing `InternalsVisibleTo`, with no public API or behavior change. No effect on projects that do not use the Input System. | `5` (no regeneration needed) |

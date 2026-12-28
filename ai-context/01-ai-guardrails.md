@@ -1,12 +1,12 @@
-# AI エージェント向け実装ガードレール（SPELs-DIecast 1.2+）
+# AI エージェント向け実装ガードレール（SPELs-DIecast 1.3+）
 
 このセクションは、SPELs-DIecast を使って Unity コードを生成・保守する AI エージェントが**取り違えやすい制約・禁止パターン**をまとめた補足です（人間向け HTML ページには出力されず、`llms-full.txt` にのみ結合されます）。
 
 ## 1. 廃止済み旧 API を生成しない
 
-`0.5.0` 以降（現行 `1.2+`）で廃止された以下の API は使用禁止です。
+`0.5.0` 以降（現行 `1.3+`）で廃止された以下の API は使用禁止です。
 
-| 廃止済み（生成禁止） | 現行 API（`1.2+`） |
+| 廃止済み（生成禁止） | 現行 API（`1.3+`） |
 |---|---|
 | `builder.Register<TScope>()` | `builder.Register().Inject(out factory)` |
 | `builder.RegisterPooled<TScope>(...)` | `builder.Register().Inject(out pooledFactory, maxRetained: 64)` |

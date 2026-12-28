@@ -1,11 +1,11 @@
 ---
 title: Scopes & Ownership (Per-Instance DI Scopes and Destruction Responsibility)
-description: Defining a scope with DIecast.Scopes (Install / Register), injection through IInjectable, and tracking UI moved to another Canvas with LifetimeOwnership.Track.
+description: Defining a scope with DIecast.Scopes (Install / Register), injection through IInjectable, and tracking UI moved to another Canvas with IOwnershipTracker.
 ---
 
 # Scopes & Ownership (Per-Instance DI Scopes and Destruction Responsibility)
 
-`DIecast.Scopes` covers three things: **per-instance DI registration (`Install` / `Register`), injection into components (`IInjectable`), and tracking the destruction of UI moved to another `Canvas` (`LifetimeOwnership.Track`).**
+`DIecast.Scopes` covers three things: **per-instance DI registration (`Install` / `Register`), injection into components (`IInjectable`), and tracking the destruction of UI moved to another `Canvas` (`IOwnershipTracker`).**
 
 ---
 
@@ -121,17 +121,17 @@ namespace MyApp.Notifications
 
 ---
 
-## 3. Tracking UI Moved to Another `Canvas` (`LifetimeOwnership.Track`)
+## 3. Tracking UI Moved to Another `Canvas` (`IOwnershipTracker`, `1.3.0+`) {#ownership}
 
 To show a tooltip or popup in front of everything, you may detach it from the original instance's `Transform` and `SetParent` it directly under another `Canvas`. Then, when the original instance is hidden or destroyed, only the moved UI is left behind.
 
-`LifetimeOwnership` is registered automatically in every scope. If you pass the moved (or additionally created) `GameObject` to `ownership.Track(target)`, its show/hide and final destruction are synchronized with the instance itself.
+`IOwnershipTracker` is registered automatically in every scope. If you pass the moved (or additionally created) `GameObject` to `tracker.Track(target)`, the instance takes over its show/hide and final destruction.
 
 ```mermaid
 flowchart TB
-    Host["WidgetLifetime (LifetimeObject)\n+ LifetimeOwnership"]
+    Host["WidgetLifetime (LifetimeObject)\n+ IOwnershipTracker"]
     Body["Widget body GameObject\n(tracked automatically at creation)"]
-    Popup["Popup UI moved to another Canvas\nownership.Track(popupObject)"]
+    Popup["Popup UI moved to another Canvas\ntracker.Track(popupObject)"]
 
     Host == "SetActive sync & final Destroy" ==> Body
     Host == "SetActive sync & final Destroy" ==> Popup
@@ -148,27 +148,39 @@ namespace MyApp.Widgets
         [SerializeField] GameObject detachedTooltipRoot;
         [SerializeField] Transform overlayCanvasTransform;
 
-        LifetimeOwnership ownership;
-        bool tracked;
-
         public void Injection(InjectableResolver resolver)
         {
-            resolver.Inject(out ownership);
+            resolver.Inject(out IOwnershipTracker tracker);
+            if (detachedTooltipRoot == null || overlayCanvasTransform == null) return;
 
-            // Move and register for tracking only the first time, during the start phase
-            if (!tracked && detachedTooltipRoot != null && overlayCanvasTransform != null)
-            {
-                detachedTooltipRoot.transform.SetParent(overlayCanvasTransform, worldPositionStays: false);
-                ownership.Track(detachedTooltipRoot);
-                tracked = true;
-            }
+            detachedTooltipRoot.transform.SetParent(overlayCanvasTransform, worldPositionStays: false);
+            // Tracking again with the same settings does nothing, so calling this on every reuse is fine
+            tracker.Track(detachedTooltipRoot);
         }
     }
 }
 ```
 
-### Behavior Contract When You Call `Track(GameObject)`
+### Lifetime and Visibility
 
-1. **It is hidden on the spot**: an object whose `activeSelf == true` at the time you call `Track` is immediately set to `SetActive(false)`. So, **if you call it during the start-of-use phase (`Injection` and so on)** as in the example above, it becomes `SetActive(true)` together with the body when the start completes (the phase that enables display). If you call it midway on an instance that is already active, it is not shown again automatically, so control its display from the caller if needed. Duplicate registrations are ignored.
-2. **Synchronization on return and reuse**: when an instance is returned with a `PooledFactory`, it is only set to `SetActive(false)` and is not `Destroy`ed, and it is reused as it is on the next use.
-3. **`Destroy` at final destruction**: at the end of a non-pooled `Factory` instance, on a `DestroyRequest`, or when the pool is discarded, every tracked `GameObject` is `Object.Destroy`ed automatically.
+Both settings of `Track(target, lifetime, visibility)` can be omitted. The defaults are `OwnedLifetime.Scope` and `OwnedVisibility.Follow`.
+
+| `OwnedLifetime` | When the target is destroyed |
+|---|---|
+| `Scope` (default) | When the instance (scope) is destroyed. It survives a return to the pool |
+| `Usage` | When the current use ends (including a return to the pool). Can only be specified during a use ([`SPELS0109`](/en/errors#spels0109)) |
+
+| `OwnedVisibility` | When the instance's visibility changes |
+|---|---|
+| `Follow` (default) | Active when shown, inactive when hidden |
+| `Restore` | Inactive when hidden; when shown, back to the state it had when tracked (such as a popup that starts closed) |
+| `Manual` | Visibility is not touched. Only destruction is delegated |
+
+- If the instance is already visible, the target is matched to the current visibility right away.
+- Tracking the same target again with different settings throws ([`SPELS0110`](/en/errors#spels0110)). Call `Untrack` first.
+- `Untrack(target)` only releases the target; it neither destroys it nor changes its visibility. It returns `false` if the target was not tracked.
+- At the end of a non-pooled `Factory` instance, on a `DestroyRequest`, or when the pool is discarded, every tracked target is `Object.Destroy`ed.
+
+### Moving from the Old `LifetimeOwnership`
+
+`LifetimeOwnership` and `LifetimeObject.ChildObjects` are deprecated in `1.3.0` (they stop being public in `2.0.0`). `resolver.Inject(out LifetimeOwnership ownership)` keeps working during `1.x`, and `ownership.Track(target)` still **deactivates the target on the spot** and waits for the next show. `IOwnershipTracker.Track(target)` matches the current visibility instead, so check this difference when you move code that tracks while the instance is visible.

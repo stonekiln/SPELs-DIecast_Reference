@@ -1,13 +1,13 @@
 ---
 title: Getting Started（導入手順と最小サンプル）
-description: Unity 6 (6000.3+) への OpenUPM 導入（1.2+）、Git URL 代替、導入直後の確認事項、Basic サンプルの実行手順。
+description: Unity 6 (6000.3+) への OpenUPM 導入（1.3+）、Git URL 代替、導入直後の確認事項、Basic サンプルの実行手順。
 ---
 
 # Getting Started（導入手順と最小サンプル）
 
 DI やイベントが初めての場合は、先に **[はじめに（事前知識と設計思想）](/introduction)** を読むと、このページの内容が理解しやすくなります。
 
-このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.2+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
+このページでは、**Unity 6（`6000.3` 以降）** プロジェクトへ `SPELs-DIecast`（`1.3+`）を導入し、最小サンプル（`Samples~/Basic`）を動かして Console に出力するまでの手順を説明します。
 
 ---
 
@@ -26,7 +26,7 @@ DI やイベントが初めての場合は、先に **[はじめに（事前知�
    | Scope(s) | `com.stonekiln` / `org.nuget` / `jp.hadashikick.vcontainer` / `com.cysharp`（4 つを 1 つずつ追加） |
 
 2. **Window > Package Manager** を開き、左上のドロップダウンを **Packages: My Registries** に切り替えます。
-3. 一覧の **SPELs-DIecast** を選び、版（`1.2.0`）を確かめて **Install** を押します。VContainer と R3 は自動で一緒に入ります。
+3. 一覧の **SPELs-DIecast** を選び、版（`1.3.0`）を確かめて **Install** を押します。VContainer と R3 は自動で一緒に入ります。
 4. 導入が終わると、Package Manager の **In Project** に `SPELs-DIecast` と、依存の `VContainer`、`R3` が並びます。コンパイルエラーが出ていなければ完了です。
 
 <details>
@@ -37,7 +37,7 @@ UI の操作をすると、プロジェクトの `Packages/manifest.json` に次
 ```json
 {
   "dependencies": {
-    "com.stonekiln.spels-diecast": "1.2.0"
+    "com.stonekiln.spels-diecast": "1.3.0"
   },
   "scopedRegistries": [
     {
@@ -55,7 +55,7 @@ UI の操作をすると、プロジェクトの `Packages/manifest.json` に次
 ```
 
 - `scopes` の 4 つのうち 1 つでも欠けると、依存パッケージが見つからず導入に失敗します。
-- 版を上げるときは、`dependencies` の版番号（`1.2.0`）を新しい版に書き換えるか、Package Manager の **Update** を使います。
+- 版を上げるときは、`dependencies` の版番号（`1.3.0`）を新しい版に書き換えるか、Package Manager の **Update** を使います。
 
 </details>
 
@@ -67,10 +67,10 @@ OpenUPM に接続できない環境では、Git URL から入れます。**Scope
 2. **Window > Package Manager** の左上の **+** > **Install package from git URL** に、次の URL を貼り付けて **Install** します。
 
 ```text
-https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.2.0
+https://github.com/stonekiln/SPELs-DIecast.git?path=/Packages/com.stonekiln.spels-diecast#1.3.0
 ```
 
-- 末尾の `#1.2.0` がタグ（版）の指定です。**タグを固定する**ことを推奨します。`#main` を指定しても、Unity は `Packages/packages-lock.json` にコミットのハッシュを固定するので、自動では追従しません。
+- 末尾の `#1.3.0` がタグ（版）の指定です。**タグを固定する**ことを推奨します。`#main` を指定しても、Unity は `Packages/packages-lock.json` にコミットのハッシュを固定するので、自動では追従しません。
 - `manifest.json` に直接書く場合は、`dependencies` に `"com.stonekiln.spels-diecast": "<上の URL>"` を追加します。
 
 ### 1.3 動作要件・依存パッケージの詳細
@@ -246,7 +246,7 @@ namespace DIecast.Samples.Basic
 - **`OnEnable`**: 表示が有効になるときに呼ばれます。貸出のたびに呼ばれます。
 - **`Start`**: 最初の表示のときに 1 回だけ呼ばれます。プールで再利用された 2 回目以降の貸出では呼ばれません。
 
-※ `1.2.0` までに同梱されているサンプルの `HelloGreeter.cs` は、簡略化のため `Subscribe` の中で `OnNext` を送っています。1 つの部品だけなら動作しますが、この推奨の形に直してください。
+※ `1.3.0` までに同梱されているサンプルの `HelloGreeter.cs` は、簡略化のため `Subscribe` の中で `OnNext` を送っています。1 つの部品だけなら動作しますが、この推奨の形に直してください。
 :::
 
 ### ④ Spawner と `Factory` による生成（`Game/HelloSpawner.cs`）

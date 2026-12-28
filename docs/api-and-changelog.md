@@ -15,12 +15,15 @@ description: SPELs-DIecast 1.2+ の公開 API 一覧、Profiler マーカー（1
 
 | 公開型 | 宣言・継承 | 主な公開 / `protected` メンバー |
 |---|---|---|
-| `LifetimeObject` | `public abstract class : LifetimeScope` | `IReadOnlyList<GameObject> ChildObjects { get; }`<br>`protected abstract void Install(ContainerInstaller installer)`<br>`protected abstract void Register(ComponentRegister register)` |
+| `LifetimeObject` | `public abstract class : LifetimeScope` | `IReadOnlyList<GameObject> ChildObjects { get; }`（`1.3.0` で非推奨）<br>`protected abstract void Install(ContainerInstaller installer)`<br>`protected abstract void Register(ComponentRegister register)` |
 | `ContainerInstaller` | `public class` | `void Install<T>() where T : IInstaller, new()` |
 | `ComponentRegister` | `public class` | `RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour` |
 | `IInjectable` | `public interface` | `void Injection(InjectableResolver resolver)` |
 | `InjectableResolver` | `public class` | `LifecycleCompletion Injected { get; }`<br>`void Inject<T>(out T value)`<br>`void Inject<T1, T2>(out T1, out T2)`（`1.2.0+`。4 つまで）<br>`T GetComponent<T>()`<br>`void Fail(Exception exception)` |
-| `LifetimeOwnership` | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
+| `LifetimeOwnership`（`1.3.0` で非推奨） | `public sealed class : IDisposable` | `IReadOnlyList<GameObject> Objects { get; }`<br>`void Track(GameObject ownedObject)`<br>`void Dispose()` |
+| `IOwnershipTracker`（`1.3.0+`） | `public interface` | `void Track(GameObject target, OwnedLifetime lifetime = OwnedLifetime.Scope, OwnedVisibility visibility = OwnedVisibility.Follow)`<br>`bool Untrack(GameObject target)` |
+| `OwnedLifetime`（`1.3.0+`） | `public enum` | `Scope`, `Usage` |
+| `OwnedVisibility`（`1.3.0+`） | `public enum` | `Follow`, `Restore`, `Manual` |
 
 ### 1.2 `DIecast.Prefabs`
 
@@ -124,6 +127,7 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
+| **`1.3.0`** | Transform の親を移した対象を預ける `IOwnershipTracker` を追加しました（[使い方](/scopes#ownership)）。**`LifetimeOwnership` と `ChildObjects` は非推奨**です。`UsageLifetime.Token` と使用ごとの `LifecycleEventHub` を使われたときに初めて作るようにして、再利用 1 回の割当を減らしました。入力の Map の貸し借りで、有効な Map の集合が変わらないときは作り直しを省きます。順番と通知の契約は変わりません。 | `5`（再生成不要） |
 | **`1.2.0`** | 検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定（`generatedRoot`）、実行時の統計、任意の AI 向け出力、同梱文書を追加しました。**`MoldBaker.GeneratedRoot` が定数からプロパティになりました**。属性の引数などの定数が要る場所で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。 | `5`（再生成不要） |
 | **`1.1.4`** | 依存の **VContainer が `1.19.0`** になりました（`manifest.json` に `jp.hadashikick.vcontainer` を直接書いている場合は `1.19.0` に揃えてください）。`Factory` の呼び出しと使用開始の完了通知の内部を組み直し、呼び出しの段を減らしました（効くのは主に `EnableDiagnostics` が on のとき）。診断が on のまま Development Build でない Player をビルドすると警告（[`SPELS0098`](/errors#spels0098)）が出ます。Play Mode のテストのたびに空の Catalog が残る不具合を修正しました。公開 API は変わりません。 | `5`（再生成不要） |
 | **`1.1.3`** | **`1.1.2` は、Input System（`com.unity.inputsystem`）が入っているプロジェクトでコンパイルできない**（`CS0122: 'SpelsMessage' is inaccessible`）ため、`1.1.3` に更新してください。`InternalsVisibleTo` の漏れの修正のみで、公開 API・挙動変更なし。Input System を使わないプロジェクトには影響なし。 | `5`（再生成不要） |

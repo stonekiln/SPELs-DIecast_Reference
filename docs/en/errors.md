@@ -31,6 +31,7 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **Editor: Mold pre-baking and builds**: [SPELS0058](#spels0058), [SPELS0059](#spels0059), [SPELS0060](#spels0060), [SPELS0061](#spels0061), [SPELS0062](#spels0062), [SPELS0063](#spels0063), [SPELS0064](#spels0064), [SPELS0065](#spels0065), [SPELS0066](#spels0066), [SPELS0067](#spels0067), [SPELS0068](#spels0068), [SPELS0069](#spels0069), [SPELS0070](#spels0070), [SPELS0071](#spels0071), [SPELS0072](#spels0072), [SPELS0073](#spels0073), [SPELS0074](#spels0074), [SPELS0075](#spels0075), [SPELS0076](#spels0076), [SPELS0077](#spels0077), [SPELS0078](#spels0078), [SPELS0079](#spels0079), [SPELS0080](#spels0080), [SPELS0081](#spels0081), [SPELS0082](#spels0082)
 - **Editor: settings, preview, and Input System generation**: [SPELS0083](#spels0083), [SPELS0084](#spels0084), [SPELS0085](#spels0085), [SPELS0086](#spels0086), [SPELS0087](#spels0087), [SPELS0088](#spels0088), [SPELS0089](#spels0089), [SPELS0090](#spels0090), [SPELS0091](#spels0091), [SPELS0092](#spels0092), [SPELS0093](#spels0093), [SPELS0094](#spels0094), [SPELS0095](#spels0095), [SPELS0096](#spels0096), [SPELS0097](#spels0097), [SPELS0098](#spels0098)
 - **Generated folder, checks and output (1.2.0)**: [SPELS0099](#spels0099), [SPELS0100](#spels0100), [SPELS0101](#spels0101), [SPELS0102](#spels0102), [SPELS0103](#spels0103), [SPELS0104](#spels0104), [SPELS0105](#spels0105), [SPELS0106](#spels0106), [SPELS0107](#spels0107), [SPELS0108](#spels0108), [SPELS0111](#spels0111), [SPELS0112](#spels0112), [SPELS0113](#spels0113), [SPELS0114](#spels0114), [SPELS0115](#spels0115)
+- **Ownership (1.3.0)**: [SPELS0109](#spels0109), [SPELS0110](#spels0110)
 
 ---
 
@@ -1066,3 +1067,23 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **Cause**: The argument is missing.
 - **How to fix**: Add a path, as in `-spelsReport Logs/spels.json`.
 - **Common example**: Writing `-spelsReport -quit`.
+
+## Ownership (1.3.0)
+
+### SPELS0109 {#spels0109}
+
+`OwnedLifetime.Usage can only be used while the scope is in use. The use has not started, or has already ended.`
+
+- **Conditions**: `OwnedLifetime.Usage` is passed to `IOwnershipTracker.Track` before a use starts or after it ends (`1.3.0+`).
+- **Cause**: A `Usage` target is destroyed when the current use ends. Outside a use, there is no such moment.
+- **Fix**: Call it during a use, such as in `Injection` or a subscription. Use `OwnedLifetime.Scope` for a target that should survive a return to the pool.
+- **Common example**: A callback that ran late, after the return, tracked an object.
+
+### SPELS0110 {#spels0110}
+
+`The object is already tracked with a different policy ({lifetime}, {visibility}). Call Untrack first to change it.`
+
+- **Conditions**: A tracked target is tracked again with a different `OwnedLifetime` or `OwnedVisibility` (`1.3.0+`).
+- **Cause**: Silently overwriting the settings would make the result depend on the call order.
+- **Fix**: To change the settings, call `Untrack` first, then `Track`.
+- **Common example**: Two components tracked the same target with different settings.

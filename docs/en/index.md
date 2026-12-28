@@ -1,11 +1,11 @@
 ---
 title: Overview
-description: Overview of SPELs-DIecast (com.stonekiln.spels-diecast 1.2+), a minimal code example, when it fits and when it does not, the advantages and disadvantages of combining dependency injection with event-driven programming, the four pillars, and a guide to the documentation.
+description: Overview of SPELs-DIecast (com.stonekiln.spels-diecast 1.3+), a minimal code example, when it fits and when it does not, the advantages and disadvantages of combining dependency injection with event-driven programming, the four pillars, and a guide to the documentation.
 ---
 
 # SPELs-DIecast Reference
 
-**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.2+`, MIT License) is a Unity framework (**Unity 6, `6000.3+`**) for **organizing the management of many kinds of objects, and the interactions between them, with dependency injection (DI) and event-driven, reactive programming.** It handles per-Prefab DI scopes, creation with typed arguments, typed event messaging, and pooling together. Internally it uses **VContainer** (`1.19.0`) for DI and **R3** (`1.3.1`) for events, and both are installed automatically.
+**SPELs-DIecast** (`com.stonekiln.spels-diecast`, `1.3+`, MIT License) is a Unity framework (**Unity 6, `6000.3+`**) for **organizing the management of many kinds of objects, and the interactions between them, with dependency injection (DI) and event-driven, reactive programming.** It handles per-Prefab DI scopes, creation with typed arguments, typed event messaging, and pooling together. Internally it uses **VContainer** (`1.19.0`) for DI and **R3** (`1.3.1`) for events, and both are installed automatically.
 
 > The name **SPEL** comes from the four pillars (**S**copes / **P**refabs / **E**vents / **L**ifetimes). In code you use only four namespaces: **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`**.
 
@@ -50,7 +50,7 @@ The Mold side needs a scope type that declares the argument type (a `LifetimeObj
 
 | Problems that often come up in Unity development | SPELs-DIecast's approach |
 |---|---|
-| When you spawn the same Prefab several times, events and state get mixed up between instances | **Scopes (`DIecast.Scopes`)**: each instance has its own independent DI scope (`LifetimeObject`) and can inherit common services from the parent scope. UI moved to another `Canvas` is also tracked for destruction with `LifetimeOwnership.Track`. |
+| When you spawn the same Prefab several times, events and state get mixed up between instances | **Scopes (`DIecast.Scopes`)**: each instance has its own independent DI scope (`LifetimeObject`) and can inherit common services from the parent scope. UI moved to another `Canvas` is also tracked for destruction with `IOwnershipTracker`. |
 | Forgetting to call an initialization method after `Instantiate`, or getting an argument type wrong, is not noticed until runtime | **Prefabs (`DIecast.Prefabs`)**: declare 0 to 3 arguments with `[Mold]` and `[MoldArgument]`. Delegate types are checked at compile time; the match between Prefabs and arguments is checked at Rebuild, before Play, and before builds. |
 | Finding and registering the Prefabs you use becomes manual work | **Automatic Mold collection (Editor)**: the Editor collects the Molds placed in scenes and those named with `[Mold("...")]` and serializes them in advance. You just put them in the designated folder, and only the Molds you need go into the build. |
 | State breaks because of `Awake` / `OnEnable` / `Start` ordering dependencies, or subscriptions that were not released on return to the pool | **Events / Lifetimes (`DIecast.Events` / `DIecast.Lifetimes`)**: initialization is aligned across seven synchronous phases, and on reuse only the "usage lifetime of one use (`UsageLifetime`)" and the arguments are swapped while the `GameObject` and the fixed DI container are kept. |
@@ -135,7 +135,7 @@ flowchart TB
    - **[Events & EventHub](/en/events)** — one-way `EventPort`, request-response `EventExchanger`, `[EventHub]`
    - **[Lifetimes & Pooling](/en/lifetimes-and-pooling)** — the seven-phase start, the `Awake` position since `1.1.0+`, return and parent-child pool rules
    - **[Input System Integration](/en/input-system)** — sharing, exclusivity, and priority of Action Maps, and the UI gate (optional integration, experimental)
-5. **[Fix errors: Diagnostics & Guards](/en/diagnostics)** / **[Error Reference](/en/errors)**: symptom-based fixes for stopped Play, interrupted builds, and placement errors, and a reverse lookup for the `1.1.2+` exception IDs (`SPELS0001` onward).
+5. **[Fix errors: Diagnostics & Guards](/en/diagnostics)** / **[Error Reference](/en/errors)**: symptom-based fixes for stopped Play, interrupted builds, and placement errors, and a reverse lookup for the `1.1.3+` exception IDs (`SPELS0001` onward).
 6. **[Check the API and migration: Public API & Migration](/en/api-and-changelog)**: the list of main public APIs, Profiler markers, and the changes per version since `1.0.0`. If you are updating from `0.x`, see [Legacy](/en/legacy).
 
 ::: tip When you use your own `.asmdef`
