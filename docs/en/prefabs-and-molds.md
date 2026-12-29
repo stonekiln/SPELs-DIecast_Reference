@@ -281,7 +281,7 @@ string path = MoldAuthoring.Create("UI/Popup", typeof(PopupLifetime), root =>
 
 ## 7. Spawn in tests (`1.4.0+`) {#testing}
 
-`DIecast.Testing` is a small tool to spawn and end Molds from PlayMode tests. Add `DIecast.Testing` to the references of your test asmdef (it is not included in other builds).
+`DIecast.Testing` is a small tool to spawn and end Molds from PlayMode tests. To use it, add `DIecast.Testing` to the references of your test asmdef, and add `"testables": ["com.stonekiln.spels-diecast"]` to `Packages/manifest.json` (without it, `DIecast.Testing` is not compiled. It is not included in other builds).
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());

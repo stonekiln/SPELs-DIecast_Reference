@@ -99,7 +99,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 
 ### 1.7 テスト用（`DIecast.Testing`、`1.4.0+`）
 
-- `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>` — PlayMode のテストから Mold を生成して終わらせる道具。テストの asmdef の参照に `DIecast.Testing` を足して使います。[テストで生成する](/prefabs-and-molds#testing)
+- `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>` — PlayMode のテストから Mold を生成して終わらせる道具。テストの asmdef の参照に `DIecast.Testing` を足し、`manifest.json` の `testables` にこのパッケージを書いて使います。[テストで生成する](/prefabs-and-molds#testing)
 
 ---
 

@@ -1278,7 +1278,7 @@ Project ウィンドウの **Assets > Create > SPELs-DIecast > Mold** でも、�
 
 ## 7. テストで生成する（`1.4.0+`） {#testing}
 
-`DIecast.Testing` は、PlayMode のテストから Mold を生成して終わらせる最小の道具です。テストの asmdef の参照に `DIecast.Testing` を足して使います（テスト以外のビルドには含まれません）。
+`DIecast.Testing` は、PlayMode のテストから Mold を生成して終わらせる最小の道具です。使うには、テストの asmdef の参照に `DIecast.Testing` を足し、`Packages/manifest.json` に `"testables": ["com.stonekiln.spels-diecast"]` を書きます（書かないと `DIecast.Testing` はコンパイルされません。テスト以外のビルドには含まれません）。
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());
@@ -2220,7 +2220,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 
 ### 1.7 テスト用（`DIecast.Testing`、`1.4.0+`）
 
-- `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>` — PlayMode のテストから Mold を生成して終わらせる道具。テストの asmdef の参照に `DIecast.Testing` を足して使います。[テストで生成する](/prefabs-and-molds#testing)
+- `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>` — PlayMode のテストから Mold を生成して終わらせる道具。テストの asmdef の参照に `DIecast.Testing` を足し、`manifest.json` の `testables` にこのパッケージを書いて使います。[テストで生成する](/prefabs-and-molds#testing)
 
 ---
 

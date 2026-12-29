@@ -281,7 +281,7 @@ Project ウィンドウの **Assets > Create > SPELs-DIecast > Mold** でも、�
 
 ## 7. テストで生成する（`1.4.0+`） {#testing}
 
-`DIecast.Testing` は、PlayMode のテストから Mold を生成して終わらせる最小の道具です。テストの asmdef の参照に `DIecast.Testing` を足して使います（テスト以外のビルドには含まれません）。
+`DIecast.Testing` は、PlayMode のテストから Mold を生成して終わらせる最小の道具です。使うには、テストの asmdef の参照に `DIecast.Testing` を足し、`Packages/manifest.json` に `"testables": ["com.stonekiln.spels-diecast"]` を書きます（書かないと `DIecast.Testing` はコンパイルされません。テスト以外のビルドには含まれません）。
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());

@@ -99,7 +99,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 
 ### 1.7 For tests (`DIecast.Testing`, `1.4.0+`)
 
-- `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>`: spawn and end Molds from PlayMode tests. Add `DIecast.Testing` to the references of your test asmdef. [Spawn in tests](/en/prefabs-and-molds#testing)
+- `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>`: spawn and end Molds from PlayMode tests. Add `DIecast.Testing` to the references of your test asmdef, and list this package in `testables` in `manifest.json`. [Spawn in tests](/en/prefabs-and-molds#testing)
 
 ---
 
