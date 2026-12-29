@@ -32,6 +32,7 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **Editor: settings, preview, and Input System generation**: [SPELS0083](#spels0083), [SPELS0084](#spels0084), [SPELS0085](#spels0085), [SPELS0086](#spels0086), [SPELS0087](#spels0087), [SPELS0088](#spels0088), [SPELS0089](#spels0089), [SPELS0090](#spels0090), [SPELS0091](#spels0091), [SPELS0092](#spels0092), [SPELS0093](#spels0093), [SPELS0094](#spels0094), [SPELS0095](#spels0095), [SPELS0096](#spels0096), [SPELS0097](#spels0097), [SPELS0098](#spels0098)
 - **Generated folder, checks and output (1.2.0)**: [SPELS0099](#spels0099), [SPELS0100](#spels0100), [SPELS0101](#spels0101), [SPELS0102](#spels0102), [SPELS0103](#spels0103), [SPELS0104](#spels0104), [SPELS0105](#spels0105), [SPELS0106](#spels0106), [SPELS0107](#spels0107), [SPELS0108](#spels0108), [SPELS0111](#spels0111), [SPELS0112](#spels0112), [SPELS0113](#spels0113), [SPELS0114](#spels0114), [SPELS0115](#spels0115)
 - **Ownership (1.3.0)**: [SPELS0109](#spels0109), [SPELS0110](#spels0110)
+- **Added in 1.4.0**: [SPELS0116](#spels0116), [SPELS0117](#spels0117), [SPELS0118](#spels0118), [SPELS0119](#spels0119), [SPELS0120](#spels0120), [SPELS0121](#spels0121), [SPELS0122](#spels0122), [SPELS0123](#spels0123), [SPELS0124](#spels0124)
 
 ---
 
@@ -1087,3 +1088,86 @@ The table that assigns IDs (including the management of retired numbers) is in t
 - **Cause**: Silently overwriting the settings would make the result depend on the call order.
 - **Fix**: To change the settings, call `Untrack` first, then `Track`.
 - **Common example**: Two components tracked the same target with different settings.
+
+## Added in 1.4.0
+
+### SPELS0116 {#spels0116}
+
+`{Scope}: Cleanup of an instance whose GameObject had already been destroyed failed. {exception}`
+
+- **When**: Cleanup after the instance's GameObject was destroyed threw an exception (warning only).
+- **Cause**: `Release` or similar code touches a destroyed GameObject or component.
+- **Fix**: Check that the object still exists before touching it. The original exception is at the end of the message.
+- **Common example**: A scene change destroyed the instance first, and `Release` touched its `Transform`.
+
+### SPELS0117 {#spels0117}
+
+`{Mold}: Cannot spawn because the Transform of the spawner has been destroyed.`
+
+- **When**: `Spawn` was called after the spawner's `Transform` was destroyed.
+- **Cause**: There is no display parent for the new instance.
+- **Fix**: Spawn while the spawner exists. Stop asynchronous work with `context.Lifetime.CancellationToken`.
+- **Common example**: A delayed callback of a destroyed screen called `Spawn`.
+
+### SPELS0118 {#spels0118}
+
+`{Mold}: Prewarm cannot create more instances than the pool retains. Pass a count of {max} or less, or raise maxRetained.`
+
+- **When**: The `count` given to `Prewarm` is larger than `maxRetained`.
+- **Cause**: The pool cannot keep the extra instances.
+- **Fix**: Lower `count`, or raise `maxRetained` in `Inject`.
+- **Common example**: `Prewarm(16)` on a pool with `maxRetained: 8`.
+
+### SPELS0119 {#spels0119}
+
+`{asset}: {count} components of {type} are not registered automatically, because the scope could not tell them apart.`
+
+- **When**: **Validate Molds** found a Mold with two or more components of one type (information, not counted as an error).
+- **Cause**: They cannot be told apart by type, so they are not registered automatically.
+- **Fix**: Leave it if nothing needs them. Otherwise, give them different types or write `Register`.
+- **Common example**: Two identical view components on one Mold.
+
+### SPELS0120 {#spels0120}
+
+`A Prefab already exists at the Mold path: {path}. Change it with MoldAuthoring.Edit.`
+
+- **When**: There is already a Prefab at the path given to `MoldAuthoring.Create`.
+- **Cause**: It stops to avoid overwriting.
+- **Fix**: Use `Edit` to change it.
+- **Common example**: A creation script was run twice.
+
+### SPELS0121 {#spels0121}
+
+`No Mold was found at {path}. Create it with MoldAuthoring.Create.`
+
+- **When**: The target of `MoldAuthoring.Edit` and similar does not exist.
+- **Cause**: A wrong path, or the Mold has not been created.
+- **Fix**: Check the path from the Mold folder, without the extension.
+- **Common example**: A path starting with `Assets/` was passed.
+
+### SPELS0122 {#spels0122}
+
+`{Type}.{field} is not a serialized object reference. / {Type}.{field} cannot hold a {type}.`
+
+- **When**: The field given to `MoldAuthoring.SetReference` does not exist, or the type does not fit.
+- **Cause**: Unity silently sets a mismatched reference to `null`, so it stops first.
+- **Fix**: Check the field name (`[SerializeField]`) and the type you pass.
+- **Common example**: A field was renamed and the creation script was not updated.
+
+### SPELS0123 {#spels0123}
+
+`Unity could not save the Mold: {path}. See the Console. / {path}: {Type} cannot be saved in a Prefab. Put the class in a script file with the same name.`
+
+- **When**: Unity cannot save the created or edited Mold.
+- **Cause**: Usually the component class is not in a script file with the same name.
+- **Fix**: Put one class per file under `Assets`.
+- **Common example**: A component was declared inside a test class.
+
+### SPELS0124 {#spels0124}
+
+`The script folder must be under Assets / A script already exists / A type with this name already exists / not a valid C# name / argument type`
+
+- **When**: The options do not allow the Lifetime script to be generated.
+- **Cause**: It writes nothing, so that existing code is not overwritten.
+- **Fix**: Fix the class name, folder or argument types. If the type exists, pass it as `ExistingScopeType`.
+- **Common example**: Generation was run twice for one Mold.

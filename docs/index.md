@@ -1,11 +1,11 @@
 ---
 title: Overview（概要・全体像）
-description: SPELs-DIecast (com.stonekiln.spels-diecast 1.3+) の概要、最小コード例、向くケース・向かないケース、依存性注入×イベント駆動の利点と不利な点、4機能群とドキュメント案内。
+description: SPELs-DIecast (com.stonekiln.spels-diecast 1.4+) の概要、最小コード例、向くケース・向かないケース、依存性注入×イベント駆動の利点と不利な点、4機能群とドキュメント案内。
 ---
 
 # SPELs-DIecast リファレンス
 
-**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.3+`、MIT License）は、**多様なオブジェクトの管理と、それらの相互作用を、依存性注入（DI）とイベント駆動のリアクティブなプログラミングで整理する** Unity 用フレームワークです（**Unity 6（`6000.3+`）**）。Prefab 単位の DI スコープ、引数付きの生成、型付きイベント通信、プーリングをまとめて扱います。内部では DI に **VContainer**（`1.19.0`）、イベントに **R3**（`1.3.1`）を使い、導入すると自動で入ります。
+**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.4+`、MIT License）は、**多様なオブジェクトの管理と、それらの相互作用を、依存性注入（DI）とイベント駆動のリアクティブなプログラミングで整理する** Unity 用フレームワークです（**Unity 6（`6000.3+`）**）。Prefab 単位の DI スコープ、引数付きの生成、型付きイベント通信、プーリングをまとめて扱います。内部では DI に **VContainer**（`1.19.0`）、イベントに **R3**（`1.3.1`）を使い、導入すると自動で入ります。
 
 > 名称の **SPEL** は 4 つの機能群（**S**copes / **P**refabs / **E**vents / **L**ifetimes）に由来します。コード上では **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`** の 4 名前空間だけを使います。
 
@@ -135,7 +135,7 @@ flowchart TB
    - **[Events & EventHub](/events)** — 単方向 `EventPort`・要求応答 `EventExchanger`・`[EventHub]`
    - **[Lifetimes & Pooling](/lifetimes-and-pooling)** — 7 段階同期開始・`1.1.0+` の `Awake` 位置・返却と親子プール契約
    - **[Input System Integration](/input-system)** — Action Map の共有／排他／優先順位と UI ゲート（任意連携・実験的）
-5. **[エラーを直す — Diagnostics & Guards](/diagnostics)** / **[Error Reference（エラー解説）](/errors)**: Play 停止・ビルド中断・配置時エラーの症状別対処と、`1.1.3+` 例外 ID（`SPELS0001`〜）の逆引き。
+5. **[エラーを直す — Diagnostics & Guards](/diagnostics)** / **[Error Reference（エラー解説）](/errors)**: Play 停止・ビルド中断・配置時エラーの症状別対処と、`1.1.4+` 例外 ID（`SPELS0001`〜）の逆引き。
 6. **[API・移行を確認する — Public API & Migration](/api-and-changelog)**: 主要公開 API 一覧、Profiler マーカー、`1.0.0` 以降の版ごとの変更要点。`0.x` から更新する場合は [Legacy](/legacy) を見ます。
 
 ::: tip 独自の `.asmdef` を使う場合

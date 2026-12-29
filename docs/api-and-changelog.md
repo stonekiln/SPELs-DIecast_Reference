@@ -15,7 +15,7 @@ description: SPELs-DIecast 1.2+ の公開 API 一覧、Profiler マーカー（1
 
 | 公開型 | 宣言・継承 | 主な公開 / `protected` メンバー |
 |---|---|---|
-| `LifetimeObject` | `public abstract class : LifetimeScope` | `IReadOnlyList<GameObject> ChildObjects { get; }`（`1.3.0` で非推奨）<br>`protected abstract void Install(ContainerInstaller installer)`<br>`protected abstract void Register(ComponentRegister register)` |
+| `LifetimeObject` | `public abstract class : LifetimeScope` | `IReadOnlyList<GameObject> ChildObjects { get; }`（`1.3.0` で非推奨）<br>`protected virtual void Install(ContainerInstaller installer)`（`1.4.0+` で省略可）<br>`protected virtual void Register(ComponentRegister register)`（`1.4.0+` で省略可。省くと[自動登録](/scopes#auto-registration)） |
 | `ContainerInstaller` | `public class` | `void Install<T>() where T : IInstaller, new()` |
 | `ComponentRegister` | `public class` | `RegistrationBuilder ComponentInChild<T>() where T : MonoBehaviour` |
 | `IInjectable` | `public interface` | `void Injection(InjectableResolver resolver)` |
@@ -34,7 +34,7 @@ description: SPELs-DIecast 1.2+ の公開 API 一覧、Profiler マーカー（1
 | `ILifetimeSpawner` | `public interface` | `void SpawnConfigure(SpawnerBuilder builder)` |
 | `SpawnerBuilder` | `public sealed class` | `SpawnerInjector Register()`（`Register(GameObject)` は移行用） |
 | `Factory<TDelegate>` | `public sealed class : IMoldFactory where TDelegate : Delegate` | `TDelegate Spawn { get; }`（非プール生成） |
-| `PooledFactory<TDelegate>` | `public sealed class : IMoldFactory where TDelegate : Delegate` | `TDelegate Spawn { get; }`（プール再利用生成） |
+| `PooledFactory<TDelegate>` | `public sealed class : IMoldFactory where TDelegate : Delegate` | `TDelegate Spawn { get; }`（プール再利用生成）<br>`int ActiveCount { get; }` / `int IdleCount { get; }` / `void EndAll()` / `void Prewarm(int count)`（`1.4.0+`） |
 | `MoldObjects` | `public static class` | `static GameObject Load(string path)` |
 
 #### `builder.Register().Inject(...)` の呼び出し方
@@ -87,13 +87,19 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 | `ViewContext` / `SubscriptionContext` | `public sealed class` | `UpdatedView`・`Lifetime`・`Subscribed`・`Fail(Exception)` |
 | `EndRequest` / `DestroyRequest` / `SpawnRequest` | `public record : RequestEvent` | 通常終了・強制破棄・子生成要求 |
 | `LifecycleEventHub` | `[EventHub] public record` | `End`, `Destroy`, `Spawn` |
-| `LifetimeStatistics`（`1.2.0+`） | `public static class` | `bool IsAvailable`、`LifetimeCounters Counters`、`Capture(List<ScopeSnapshot>, List<PoolSnapshot>)`。Editor と Development Build だけで数える |
+| `LifetimeStatistics`（`1.2.0+`） | `public static class` | `bool IsAvailable`、`LifetimeCounters Counters`、`Capture(List<ScopeSnapshot>, List<PoolSnapshot>)`、`string Describe()` / `string DescribeJson()`（`1.4.0+`）。Editor と Development Build だけで数える |
+| `LifetimePool` / `LifetimePoolStorage<T>`（`1.4.0` で非推奨） | `public` | `2.0.0` で公開をやめます。数は `PooledFactory` の `ActiveCount`・`IdleCount`、Mold 以外のプールは `UnityEngine.Pool.ObjectPool<T>` を使います |
 
 ### 1.6 カスタムビルド用 Editor API（`DIecast.Editor`）
 
 - `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)` — CI やカスタム `BuildPipeline.BuildPlayer` の直前に呼ぶ事前生成エントリ。
 - `MoldBatch.Rebuild()` / `Validate()` / `Export()`（`1.2.0+`） — `-executeMethod` の入口。終了コードは 0（成功）・2（検査で誤り）・3（例外）。[画面なしの実行](/diagnostics#headless)
 - `MoldSettings`（`1.2.0+` で生成先を追加） — `PrefabRoot`、`GeneratedRoot`、`DefaultGeneratedRoot`、`SavePrefabRoot(string)`、`SaveGeneratedRoot(string)`。`MoldBaker.GeneratedRoot` は定数からプロパティになった
+- `MoldAuthoring`（`1.4.0+`） — `Create`・`Edit`・`Plan`・`SetReference`・`GenerateScripts`・`ApplyPendingScripts`。[コードから Mold を作る](/prefabs-and-molds#authoring)
+
+### 1.7 テスト用（`DIecast.Testing`、`1.4.0+`）
+
+- `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>` — PlayMode のテストから Mold を生成して終わらせる道具。テストの asmdef の参照に `DIecast.Testing` を足し、`manifest.json` の `testables` にこのパッケージを書いて使います。[テストで生成する](/prefabs-and-molds#testing)
 
 ---
 
@@ -127,6 +133,7 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
+| **`1.4.0`** | **再生成が必要です。** 対象のシーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンと変わった Prefab をコミットしてください。**挙動変更**: `Register` を上書きしていないスコープ型は、部品を[自動登録](/scopes#auto-registration)します。`Factory` で作った個体は、生成元の表示親が破棄されると片付きます。[ルートをスコープにする指定](/prefabs-and-molds#root-scope)、[コードから Mold を作る API](/prefabs-and-molds#authoring)、`PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll`・`Prewarm`、[テストの補助](/prefabs-and-molds#testing)を追加しました。**`LifetimePool` と `LifetimePoolStorage<T>` は非推奨**です。 | **`6`（再生成が必要）** |
 | **`1.3.0`** | Transform の親を移した対象を預ける `IOwnershipTracker` を追加しました（[使い方](/scopes#ownership)）。**`LifetimeOwnership` と `ChildObjects` は非推奨**です。`UsageLifetime.Token` と使用ごとの `LifecycleEventHub` を使われたときに初めて作るようにして、再利用 1 回の割当を減らしました。入力の Map の貸し借りで、有効な Map の集合が変わらないときは作り直しを省きます。順番と通知の契約は変わりません。 | `5`（再生成不要） |
 | **`1.2.0`** | 検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定（`generatedRoot`）、実行時の統計、任意の AI 向け出力、同梱文書を追加しました。**`MoldBaker.GeneratedRoot` が定数からプロパティになりました**。属性の引数などの定数が要る場所で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。 | `5`（再生成不要） |
 | **`1.1.4`** | 依存の **VContainer が `1.19.0`** になりました（`manifest.json` に `jp.hadashikick.vcontainer` を直接書いている場合は `1.19.0` に揃えてください）。`Factory` の呼び出しと使用開始の完了通知の内部を組み直し、呼び出しの段を減らしました（効くのは主に `EnableDiagnostics` が on のとき）。診断が on のまま Development Build でない Player をビルドすると警告（[`SPELS0098`](/errors#spels0098)）が出ます。Play Mode のテストのたびに空の Catalog が残る不具合を修正しました。公開 API は変わりません。 | `5`（再生成不要） |

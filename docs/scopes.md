@@ -13,7 +13,7 @@ description: DIecast.Scopes でのスコープ定義（Install / Register）、I
 
 利用者が定義するのは `LifetimeObject` を継承したスコープ型クラスです。VContainer 標準の `LifetimeScope` と違い、**`Awake` で勝手に構築されません**（フレームワークが親スコープ・引数・カタログを揃えてから 1 回だけ構築します）。
 
-オーバーライドするのは **`Install`**（イベントや純粋 C# サービスの登録）と **`Register`**（Prefab 内の `MonoBehaviour` の登録）の 2 つだけです。
+オーバーライドするのは **`Install`**（イベントや純粋 C# サービスの登録）と **`Register`**（Prefab 内の `MonoBehaviour` の登録）の 2 つだけです。`1.4.0+` では、どちらも必要なときだけ書きます（[自動登録](#auto-registration)）。
 
 ```csharp
 using DIecast.Events;
@@ -69,6 +69,17 @@ namespace MyApp.Notifications
 ```
 
 - `Register(ComponentRegister)` で指定した型が Prefab 内に存在しない場合は、`InvalidOperationException` が送出されます。
+### 部品の自動登録（`1.4.0+`） {#auto-registration}
+
+`Register` を上書きしていないスコープ型（`base.Register` を呼んだ場合を含む）は、ライフサイクル・Factory・Input System の受け口を持つ部品を、その型で自動登録します。自動登録した部品には、VContainer の `[Inject]` も適用されます。親スコープに同じ型の登録があるときは、そのスコープの部品が優先されます。
+
+- 同じ型の部品が 2 つ以上あると、区別できないので登録しません。**Validate Molds** が [`SPELS0119`](/errors#spels0119) で知らせます。
+- 登録が自動か手書きかは、`MoldMetadata` の Inspector と Mold catalog ウィンドウで確かめられます。
+
+```csharp
+public sealed class BadgeLifetime : LifetimeObject { } // 部品は自動で登録される
+```
+
 - シーン起動時には事前生成データから `RootLifetimeScope` が最優先タイミングで自動構築され、シーン直下の `ILifetimeSpawner` と配置 `Mold`（親 → 子）が順に起動します。
 - `RootLifetimeScope` は無関係な通常 `MonoBehaviour` へ自動注入しません。また、**`VContainerSettings` の `Root Lifetime Scope` 欄に SPELs の `RootLifetimeScope` を指定しないでください**（既存 VContainer 用の独自 Root がある場合はそれを削除する必要はありません）。
 

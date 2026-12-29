@@ -79,6 +79,12 @@ As long as `PooledFactory<TDelegate>` has a waiting instance, **on the second an
 
 Note: if an exception occurs while cleaning up a child at the parent's end, the parent is also `Destroy`ed instead of being returned to the pool, so that no inconsistent state is carried over.
 
+### End all at once and create in advance (`1.4.0+`)
+
+- `pool.EndAll()` ends the use of every instance rented at the time of the call (the instances return to the pool). Instances rented while ending are not included.
+- `pool.Prewarm(count)` creates idle instances in advance until rented plus idle reaches `count`. It only builds the containers; `Injection`, `Subscribe`, showing and `Awake` happen on first use. Keep `count` at or below `maxRetained` (otherwise [`SPELS0118`](/en/errors#spels0118)).
+- `ActiveCount` (rented) and `IdleCount` (waiting) show the numbers.
+
 ---
 
 ## 4. One Working Set: A Component Ready for Pool Reuse
