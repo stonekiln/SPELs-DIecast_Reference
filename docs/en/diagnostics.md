@@ -83,7 +83,7 @@ For a `Mold` created from code through `Factory` / `PooledFactory`, you can spec
 |---|---|
 | **SPELs-DIecast > Rebuild open scenes** | Regenerates and saves, all at once, all `Mold` Prefabs and the `PrefabCatalog` and `MoldSceneBootstrap` of the currently open saved scenes (Edit mode only). |
 | **SPELs-DIecast > Validate Molds** (`1.2.0+`) | Checks all `Mold`s and the scenes in the build without changing anything. Reports missing references ([`SPELS0112`](/en/errors#spels0112)) and errors in registered types. |
-| **SPELs-DIecast > Export AI description / Export AI docs** (`1.2.0+`, only with `ai.enabled`) | Writes the contents of `Mold`s and scenes, and the bundled documents with the template for AI agents. |
+| **SPELs-DIecast > Export AI description / Export AI docs** (`1.2.0+`, only with `ai.enabled`) | Writes the contents of `Mold`s and scenes, and the bundled documents with the template for AI agents. See [AI Tools](/en/ai-tools). |
 | **SPELs-DIecast > Mold catalog** | Opens `MoldCatalogWindow`: the list and state of every `Mold`, creating, checking, rebuilding and script generation, the catalog of each scene, and, in Play Mode, the scope tree and pool counts (`1.4.0+`). |
 | **SPELs-DIecast > Use the root as the scope in all Molds** (`1.4.0+`) | Turns on [Use root as scope](/en/prefabs-and-molds#root-scope) for every `Mold`. |
 | **Assets > Create > SPELs-DIecast > Mold** (`1.4.0+`) | Creates an empty `Mold`. |

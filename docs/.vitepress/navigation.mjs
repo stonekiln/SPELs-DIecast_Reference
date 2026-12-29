@@ -22,9 +22,9 @@ const groups = [
   },
   {
     ja: '拡張連携', en: 'Integrations',
-    // AI development will be added when the feature is implemented.
     pages: [
       ['/input-system', 'Input System Integration', 'Input System Integration'],
+      ['/ai-tools', 'AI Tools（AI 開発の支援）', 'AI Tools'],
     ],
   },
   {

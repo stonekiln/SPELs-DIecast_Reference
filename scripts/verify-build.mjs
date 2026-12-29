@@ -87,6 +87,7 @@ async function main() {
     'events.html',
     'lifetimes-and-pooling.html',
     'input-system.html',
+    'ai-tools.html',
     'diagnostics.html',
     'errors.html',
     'api-and-changelog.html',
@@ -100,6 +101,7 @@ async function main() {
     'en/events.html',
     'en/lifetimes-and-pooling.html',
     'en/input-system.html',
+    'en/ai-tools.html',
     'en/diagnostics.html',
     'en/errors.html',
     'en/api-and-changelog.html',
@@ -146,7 +148,7 @@ async function main() {
     }
   }
 
-  // 2. Verify llms-full.txt includes all 10 pages
+  // 2. Verify llms-full.txt includes every page in JA_PAGES
   const llmsFullPath = path.join(distDir, 'llms-full.txt');
   if (fs.existsSync(llmsFullPath)) {
     const llmsText = fs.readFileSync(llmsFullPath, 'utf8');
@@ -463,7 +465,7 @@ async function verifyLocalSearchIndex(errors) {
   const siteData = extractClientSiteData(errors);
   const clientMiniSearch = siteData?.themeConfig?.search?.options?.miniSearch ?? {};
   const requiredPages = ['/', '/introduction', '/getting-started', '/concepts', '/scopes',
-    '/prefabs-and-molds', '/events', '/lifetimes-and-pooling', '/input-system', '/diagnostics',
+    '/prefabs-and-molds', '/events', '/lifetimes-and-pooling', '/input-system', '/ai-tools', '/diagnostics',
     '/errors', '/api-and-changelog', '/legacy'];
   const counts = [];
   for (const locale of ['root', 'en']) {
@@ -494,7 +496,7 @@ async function verifyLocalSearchIndex(errors) {
       : ['はじめに', '4つの機能群', '拡張連携', 'リファレンス'];
     if (JSON.stringify(nav?.map(group => group.text)) !== JSON.stringify(expectedHeaderGroups)
       || JSON.stringify(sidebar?.map(group => group.text)) !== JSON.stringify(expectedGroups)
-      || JSON.stringify(sidebar?.map(group => group.items?.length)) !== JSON.stringify([4, 4, 1, 4])) {
+      || JSON.stringify(sidebar?.map(group => group.items?.length)) !== JSON.stringify([4, 4, 2, 4])) {
       errors.push('Unexpected navigation grouping for ' + locale);
     }
     for (const [i, item] of items.entries()) {

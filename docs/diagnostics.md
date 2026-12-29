@@ -83,7 +83,7 @@ flowchart TB
 |---|---|
 | **SPELs-DIecast > Rebuild open scenes** | 全 `Mold` Prefab と、現在開いている保存済みシーンの `PrefabCatalog`・`MoldSceneBootstrap` を一括再生成して保存する（Edit モード専用）。 |
 | **SPELs-DIecast > Validate Molds**（`1.2.0+`） | 全 `Mold` とビルドに入るシーンを、何も変えずに検査する。参照先が消えた欄（[`SPELS0112`](/errors#spels0112)）や登録済みの型の誤りを出す。 |
-| **SPELs-DIecast > Export AI description / Export AI docs**（`1.2.0+`、`ai.enabled` のときだけ） | `Mold` とシーンの内容、同梱文書と AI エージェント向けの雛形を書き出す。 |
+| **SPELs-DIecast > Export AI description / Export AI docs**（`1.2.0+`、`ai.enabled` のときだけ） | `Mold` とシーンの内容、同梱文書と AI エージェント向けの雛形を書き出す。使い方は [AI Tools](/ai-tools)。 |
 | **SPELs-DIecast > Mold catalog** | `MoldCatalogWindow` を開く。全 `Mold` の一覧と状態、作成・検査・再生成・スクリプトの生成、各シーンのカタログ、Play 中のスコープの木とプールの数（`1.4.0+`）を確認できる。 |
 | **SPELs-DIecast > Use the root as the scope in all Molds**（`1.4.0+`） | 全 `Mold` の [Use root as scope](/prefabs-and-molds#root-scope) を on にする。 |
 | **Assets > Create > SPELs-DIecast > Mold**（`1.4.0+`） | 空の `Mold` を作る。 |

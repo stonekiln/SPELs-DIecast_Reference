@@ -102,7 +102,7 @@ try {
   await page.waitForFunction(n => document.querySelectorAll('.VPLocalSearchBox a.result').length === n, total);
   const orderedUrls = await fullModal.locator('a.result').evaluateAll(links => links.map(a => a.href));
   const tocOrder = ['/', '/introduction', '/getting-started', '/concepts', '/scopes', '/prefabs-and-molds',
-    '/events', '/lifetimes-and-pooling', '/input-system', '/diagnostics', '/errors', '/api-and-changelog', '/legacy'];
+    '/events', '/lifetimes-and-pooling', '/input-system', '/ai-tools', '/diagnostics', '/errors', '/api-and-changelog', '/legacy'];
   const pageKey = url => '/' + new URL(url).pathname.split('/SPELs-DIecast_Reference/')[1].replace(/\/$/, '');
   const tocRanks = orderedUrls.map(url => tocOrder.indexOf(pageKey(url)));
   assert(tocRanks.every((r, i) => r >= 0 && (i === 0 || tocRanks[i - 1] <= r)), 'Details must follow sidebar order');
