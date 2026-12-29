@@ -13,7 +13,7 @@ description: Defining a scope with DIecast.Scopes (Install / Register), injectio
 
 What you define is a scope type class that inherits `LifetimeObject`. Unlike VContainer's standard `LifetimeScope`, **it is not built on its own in `Awake`** (the framework builds it exactly once, after preparing the parent scope, the arguments, and the catalog).
 
-You override only two methods: **`Install`** (registering events and plain C# services) and **`Register`** (registering the `MonoBehaviour`s inside the Prefab).
+You override only two methods: **`Install`** (registering events and plain C# services) and **`Register`** (registering the `MonoBehaviour`s inside the Prefab). Since `1.4.0+`, write either one only when you need it ([automatic registration](#auto-registration)).
 
 ```csharp
 using DIecast.Events;
@@ -69,6 +69,17 @@ namespace MyApp.Notifications
 ```
 
 - If a type specified in `Register(ComponentRegister)` does not exist in the Prefab, an `InvalidOperationException` is thrown.
+### Automatic component registration (`1.4.0+`) {#auto-registration}
+
+A scope type that does not override `Register` (or that calls `base.Register`) registers, by their own type, the components that have a lifecycle, Factory or Input System interface. VContainer's `[Inject]` is also applied to them. When a parent scope registers the same type, the component of this scope wins.
+
+- When there are two or more components of one type they cannot be told apart, so they are not registered. **Validate Molds** reports it with [`SPELS0119`](/en/errors#spels0119).
+- The `MoldMetadata` Inspector and the Mold catalog window show whether registration is automatic or hand-written.
+
+```csharp
+public sealed class BadgeLifetime : LifetimeObject { } // components are registered automatically
+```
+
 - At scene start, a `RootLifetimeScope` is built automatically from the pre-baked data at the highest-priority timing, and then the `ILifetimeSpawner`s directly under the scene and the placed `Mold`s start in order (parent to child).
 - `RootLifetimeScope` does not inject automatically into unrelated regular `MonoBehaviour`s. Also, **do not set SPELs' `RootLifetimeScope` in the `Root Lifetime Scope` field of `VContainerSettings`** (you do not need to remove your own Root used by an existing VContainer project).
 

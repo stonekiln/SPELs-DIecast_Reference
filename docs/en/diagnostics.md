@@ -84,12 +84,14 @@ For a `Mold` created from code through `Factory` / `PooledFactory`, you can spec
 | **SPELs-DIecast > Rebuild open scenes** | Regenerates and saves, all at once, all `Mold` Prefabs and the `PrefabCatalog` and `MoldSceneBootstrap` of the currently open saved scenes (Edit mode only). |
 | **SPELs-DIecast > Validate Molds** (`1.2.0+`) | Checks all `Mold`s and the scenes in the build without changing anything. Reports missing references ([`SPELS0112`](/en/errors#spels0112)) and errors in registered types. |
 | **SPELs-DIecast > Export AI description / Export AI docs** (`1.2.0+`, only with `ai.enabled`) | Writes the contents of `Mold`s and scenes, and the bundled documents with the template for AI agents. |
-| **SPELs-DIecast > Mold catalog** | Opens `MoldCatalogWindow`, where you can see the list of all `Mold`s under `PrefabRoot`, and each scene's catalog and the sources of dependencies (`<Source> → <Member>`) in the generated folder. |
+| **SPELs-DIecast > Mold catalog** | Opens `MoldCatalogWindow`: the list and state of every `Mold`, creating, checking, rebuilding and script generation, the catalog of each scene, and, in Play Mode, the scope tree and pool counts (`1.4.0+`). |
+| **SPELs-DIecast > Use the root as the scope in all Molds** (`1.4.0+`) | Turns on [Use root as scope](/en/prefabs-and-molds#root-scope) for every `Mold`. |
+| **Assets > Create > SPELs-DIecast > Mold** (`1.4.0+`) | Creates an empty `Mold`. |
 | **SPELs-DIecast > Preview > Show placed Molds in open scenes** | Overlays temporary preview copies, which are not saved, on all the enabled `Mold`s placed in the open scenes. |
 | **SPELs-DIecast > Preview > Hide all previews** | Discards all the preview copies being shown and returns to the original display. |
 | **Assets > SPELs-DIecast > Generate Input Events** | Generates the event `record`s, the Bridge, and the scope type from the selected `.inputactions` asset (only when `DIECAST_INPUT_SYSTEM` is enabled). |
 | **Create > SPELs-DIecast > Input Map Priority** | Creates a new priority list of Action Maps (an `InputMapPriority` asset) (only when `DIECAST_INPUT_SYSTEM` is enabled). |
-| **Edit > Project Settings > SPELs-DIecast** | Changes the `Mold` folder (`prefabRoot`, default `Assets/DIecastMolds`), confirms creating the folder, changes the generated folder (`generatedRoot`, `1.2.0+`, default `Assets/SPELs-DIecast/Generated`; existing catalogs are moved with their GUIDs), and sets up AI output. |
+| **Edit > Project Settings > SPELs-DIecast** | Changes the `Mold` folder (`prefabRoot`, default `Assets/DIecastMolds`), confirms creating the folder, changes the generated folder (`generatedRoot`, `1.2.0+`, default `Assets/SPELs-DIecast/Generated`; existing catalogs are moved with their GUIDs), and sets up AI output. Since `1.4.0+`, also the default folder and namespace of generated scripts, and the **Context file** (such as `AGENTS.md`) that receives the list of Molds between `<!-- spels:begin -->` and `<!-- spels:end -->`. |
 
 ### Headless runs (`1.2.0+`) {#headless}
 

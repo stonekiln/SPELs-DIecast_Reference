@@ -32,6 +32,7 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 - **Editor: 設定・プレビュー・Input System 生成**: [SPELS0083](#spels0083)、[SPELS0084](#spels0084)、[SPELS0085](#spels0085)、[SPELS0086](#spels0086)、[SPELS0087](#spels0087)、[SPELS0088](#spels0088)、[SPELS0089](#spels0089)、[SPELS0090](#spels0090)、[SPELS0091](#spels0091)、[SPELS0092](#spels0092)、[SPELS0093](#spels0093)、[SPELS0094](#spels0094)、[SPELS0095](#spels0095)、[SPELS0096](#spels0096)、[SPELS0097](#spels0097)、[SPELS0098](#spels0098)
 - **1.2.0 の生成先・検査・出力**: [SPELS0099](#spels0099)、[SPELS0100](#spels0100)、[SPELS0101](#spels0101)、[SPELS0102](#spels0102)、[SPELS0103](#spels0103)、[SPELS0104](#spels0104)、[SPELS0105](#spels0105)、[SPELS0106](#spels0106)、[SPELS0107](#spels0107)、[SPELS0108](#spels0108)、[SPELS0111](#spels0111)、[SPELS0112](#spels0112)、[SPELS0113](#spels0113)、[SPELS0114](#spels0114)、[SPELS0115](#spels0115)
 - **1.3.0 の Ownership**: [SPELS0109](#spels0109)、[SPELS0110](#spels0110)
+- **1.4.0 の追加**: [SPELS0116](#spels0116)、[SPELS0117](#spels0117)、[SPELS0118](#spels0118)、[SPELS0119](#spels0119)、[SPELS0120](#spels0120)、[SPELS0121](#spels0121)、[SPELS0122](#spels0122)、[SPELS0123](#spels0123)、[SPELS0124](#spels0124)
 
 ---
 
@@ -1087,3 +1088,86 @@ ID の割り当て表（欠番の管理を含む）は、開発側の記録 `doc
 - **原因**: 指定を黙って上書きすると、どちらが効くかが呼び出し順で決まってしまう。
 - **直し方**: 指定を変えるときは、先に `Untrack` で外してから `Track` する。
 - **よくある例**: 2 つの部品が同じ対象を、違う指定で預けた。
+
+## 1.4.0 の追加
+
+### SPELS0116 {#spels0116}
+
+`{Scope}: Cleanup of an instance whose GameObject had already been destroyed failed. {exception}`
+
+- **発生条件**: 個体の GameObject が先に破棄された後の後始末で例外が出たとき（警告のみ）。
+- **原因**: `Release` などが、破棄済みの GameObject や部品に触れている。
+- **直し方**: 後始末の処理で、破棄済みかどうかを確かめてから触る。原因の例外はメッセージの末尾にある。
+- **よくある例**: シーンの切り替えで個体が先に壊れ、`Release` が `Transform` を触った。
+
+### SPELS0117 {#spels0117}
+
+`{Mold}: Cannot spawn because the Transform of the spawner has been destroyed.`
+
+- **発生条件**: `Spawn` を呼んだ部品の `Transform` が、すでに破棄されているとき。
+- **原因**: 生成先の表示親がない。
+- **直し方**: 生成元が残っているうちに `Spawn` する。非同期の処理は `context.Lifetime.CancellationToken` で止める。
+- **よくある例**: 破棄した画面の遅延処理が `Spawn` した。
+
+### SPELS0118 {#spels0118}
+
+`{Mold}: Prewarm cannot create more instances than the pool retains. Pass a count of {max} or less, or raise maxRetained.`
+
+- **発生条件**: `Prewarm` の `count` が `maxRetained` を超えたとき。
+- **原因**: 超えた分は待機させておけない。
+- **直し方**: `count` を下げるか、`Inject` の `maxRetained` を上げる。
+- **よくある例**: `maxRetained: 8` のプールに `Prewarm(16)` を呼んだ。
+
+### SPELS0119 {#spels0119}
+
+`{asset}: {count} components of {type} are not registered automatically, because the scope could not tell them apart.`
+
+- **発生条件**: **Validate Molds** が、同じ型の部品が 2 つ以上ある Mold を見つけたとき（情報。誤りに数えない）。
+- **原因**: 型だけでは区別できないので、自動登録しない。
+- **直し方**: 参照する必要がなければそのままでよい。必要なら、部品の型を分けるか、`Register` を書く。
+- **よくある例**: 同じ見た目の部品を 2 つ置いた。
+
+### SPELS0120 {#spels0120}
+
+`A Prefab already exists at the Mold path: {path}. Change it with MoldAuthoring.Edit.`
+
+- **発生条件**: `MoldAuthoring.Create` のパスに Prefab があるとき。
+- **原因**: 上書きしないために止める。
+- **直し方**: 直すときは `Edit` を使う。
+- **よくある例**: 作成のスクリプトを 2 回実行した。
+
+### SPELS0121 {#spels0121}
+
+`No Mold was found at {path}. Create it with MoldAuthoring.Create.`
+
+- **発生条件**: `MoldAuthoring.Edit` などの対象がないとき。
+- **原因**: パスの誤りか、まだ作っていない。
+- **直し方**: Mold フォルダからのパス（拡張子なし）を確かめる。
+- **よくある例**: `Assets/` から始まるパスを渡した。
+
+### SPELS0122 {#spels0122}
+
+`{Type}.{field} is not a serialized object reference. / {Type}.{field} cannot hold a {type}.`
+
+- **発生条件**: `MoldAuthoring.SetReference` の項目が無い、または型が合わないとき。
+- **原因**: Unity は合わない参照を黙って `null` にするので、先に止める。
+- **直し方**: フィールド名（`[SerializeField]`）と、渡す型を確かめる。
+- **よくある例**: フィールド名を変えた後、作成のスクリプトを直し忘れた。
+
+### SPELS0123 {#spels0123}
+
+`Unity could not save the Mold: {path}. See the Console. / {path}: {Type} cannot be saved in a Prefab. Put the class in a script file with the same name.`
+
+- **発生条件**: 作成・編集した Mold を Unity が保存できないとき。
+- **原因**: 部品のクラスが、同じ名前のファイルに無いことが多い。
+- **直し方**: 1 ファイルに 1 クラスで、`Assets` の中に置く。
+- **よくある例**: テストのクラスの中に部品を書いた。
+
+### SPELS0124 {#spels0124}
+
+`The script folder must be under Assets / A script already exists / A type with this name already exists / not a valid C# name / argument type`
+
+- **発生条件**: Lifetime のスクリプトを生成できない指定のとき。
+- **原因**: 既存のコードを上書きしないために、何も書かずに止める。
+- **直し方**: クラス名、置き場所、引数の型を直す。すでに型があるなら `ExistingScopeType` で指定する。
+- **よくある例**: 同じ Mold で生成を 2 回実行した。

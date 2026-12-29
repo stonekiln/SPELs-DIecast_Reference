@@ -239,3 +239,59 @@ If you implement `IViewBindable` and `ViewBinding.Of(...)`, you can share one de
 
 - A string argument alone is not a starting point for reachability collection, so use it for paths reachable through `[Mold]` (when scenes are loaded additively, the catalogs of the scenes are merged).
 - If an unregistered-path error appears, open **SPELs-DIecast > Mold catalog** and check whether the path is listed in the target scene's catalog, and check the path in `[Mold("...")]` (no extension, matching case).
+
+---
+
+## 5. Use the root as the scope (`1.4.0+`) {#root-scope}
+
+Turn on **Use root as scope** in the `MoldMetadata` Inspector, and instances made by a `Factory` get the scope on their root GameObject. When it is off (the default), a GameObject for the scope is created and the instance is placed under it. A Mold placed in a scene uses its root as the scope with either setting.
+
+| | Off (default) | On |
+|---|---|---|
+| Hierarchy created | The scope under the parent Lifetime, the instance under it | Only the instance, under the spawner's display parent |
+| Name in the Diagnostics window | The scope type name | The instance name |
+| Children of the display parent | No extra object | One `[SPELs-DIecast] Spawn Holder` kept last (sibling indices of instances do not change) |
+
+When it is on, check code that walks up the instance's `Transform`, searches the hierarchy by name, or counts the children of the display parent. **SPELs-DIecast > Use the root as the scope in all Molds** turns it on for every Mold.
+
+## 6. Create Molds from code (`1.4.0+`) {#authoring}
+
+`DIecast.Editor.MoldAuthoring` works only in Edit Mode. It adds components, sets references and bakes in a single save, and saves nothing if a step fails.
+
+```csharp
+string path = MoldAuthoring.Create("UI/Popup", typeof(PopupLifetime), root =>
+{
+    var view = new GameObject("View");
+    view.transform.SetParent(root.transform, false);
+    var label = view.AddComponent<TextMesh>();
+    var popup = root.AddComponent<Popup>();
+    MoldAuthoring.SetReference(popup, "label", label);
+});
+```
+
+| Operation | What it does |
+|---|---|
+| `Create(moldPath, scopeType, build)` | Creates a Mold and returns its asset path. [`SPELS0120`](/en/errors#spels0120) if a Prefab is already there |
+| `Edit(moldPath, edit)` | Changes an existing Mold. [`SPELS0121`](/en/errors#spels0121) if there is none |
+| `Plan(moldPath, scopeType, build)` | Saves nothing and returns the changes and the reasons it would stop |
+| `SetReference(component, field, target)` | Sets a serialized reference. [`SPELS0122`](/en/errors#spels0122) if the field does not exist or the type does not fit |
+| `GenerateScripts(moldPath, options)` | Writes the Lifetime class once, and sets it as the scope type after compiling. [`SPELS0124`](/en/errors#spels0124) if a file or type with the same name exists |
+
+**Assets > Create > SPELs-DIecast > Mold** in the Project window also creates an empty Mold. The **SPELs-DIecast > Mold catalog** window lists, creates, checks and generates scripts.
+
+## 7. Spawn in tests (`1.4.0+`) {#testing}
+
+`DIecast.Testing` is a small tool to spawn and end Molds from PlayMode tests. Add `DIecast.Testing` to the references of your test asmdef (it is not included in other builds).
+
+```csharp
+using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());
+using var hits = new EventRecorder<HitEvent>(host.Resolve<EventPort<HitEvent>>());
+
+SpawnedMold target = host.Spawn(targetPrefab, new TargetOrder(3));
+target.Resolve<Target>().Damage(3);
+
+Assert.AreEqual(1, hits.Events.Count);
+target.End();
+```
+
+`Dispose` destroys the parent and the spawned instances together.

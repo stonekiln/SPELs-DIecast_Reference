@@ -239,3 +239,59 @@ flowchart TB
 
 - 文字列引数だけでは到達性収集の起点にならないため、`[Mold]` 経由で到達可能なパスに対して使います（加算シーン読み込み時は各シーンのカタログが統合されます）。
 - 未登録エラーが出た場合は、**SPELs-DIecast > Mold catalog** を開き、対象シーンのカタログに該当パスが載っているか、また `[Mold("...")]` のパス（拡張子なし・大文字小文字一致）を確認してください。
+
+---
+
+## 5. ルートをスコープにする（`1.4.0+`） {#root-scope}
+
+`MoldMetadata` の Inspector の **Use root as scope** を on にすると、`Factory` で生成した個体は、ルートの GameObject にスコープが付きます。off（既定）では、スコープ用の GameObject を作り、その下に個体を置きます。シーンに置いた Mold は、どちらの設定でもルートがスコープです。
+
+| | off（既定） | on |
+|---|---|---|
+| 生成される階層 | 親の Lifetime の下にスコープ、その下に個体 | 生成元の表示親の下に個体だけ |
+| 診断ウィンドウの名前 | スコープ型の名前 | 個体の名前 |
+| 生成元の表示親の子 | 増えない | 末尾に `[SPELs-DIecast] Spawn Holder` が 1 つ付く（個体の兄弟の番号は変わらない） |
+
+on のときは、個体の `Transform` を親にたどる処理や、階層を名前で探す処理、表示親の子の数を数える処理を確認してください。全 Mold をまとめて on にするメニューは **SPELs-DIecast > Use the root as the scope in all Molds** です。
+
+## 6. コードから Mold を作る（`1.4.0+`） {#authoring}
+
+`DIecast.Editor.MoldAuthoring` は Edit Mode 専用です。部品の追加、参照の設定、事前生成までを 1 回の保存で行い、途中で失敗したときは何も保存しません。
+
+```csharp
+string path = MoldAuthoring.Create("UI/Popup", typeof(PopupLifetime), root =>
+{
+    var view = new GameObject("View");
+    view.transform.SetParent(root.transform, false);
+    var label = view.AddComponent<TextMesh>();
+    var popup = root.AddComponent<Popup>();
+    MoldAuthoring.SetReference(popup, "label", label);
+});
+```
+
+| 操作 | 内容 |
+|---|---|
+| `Create(moldPath, scopeType, build)` | Mold を新しく作り、資産パスを返す。同じパスに Prefab があれば [`SPELS0120`](/errors#spels0120) |
+| `Edit(moldPath, edit)` | ある Mold を直す。無ければ [`SPELS0121`](/errors#spels0121) |
+| `Plan(moldPath, scopeType, build)` | 何も保存せず、起こる変更と止まる理由を返す |
+| `SetReference(component, field, target)` | シリアライズされた参照を設定する。項目が無い、型が合わないときは [`SPELS0122`](/errors#spels0122) |
+| `GenerateScripts(moldPath, options)` | Lifetime のクラスを 1 回だけ書き出し、コンパイルの後でスコープ型に設定する。同じ名前のファイルや型があれば [`SPELS0124`](/errors#spels0124) |
+
+Project ウィンドウの **Assets > Create > SPELs-DIecast > Mold** でも、空の Mold を作れます。一覧・作成・検査・スクリプトの生成は、**SPELs-DIecast > Mold catalog** ウィンドウからもできます。
+
+## 7. テストで生成する（`1.4.0+`） {#testing}
+
+`DIecast.Testing` は、PlayMode のテストから Mold を生成して終わらせる最小の道具です。テストの asmdef の参照に `DIecast.Testing` を足して使います（テスト以外のビルドには含まれません）。
+
+```csharp
+using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());
+using var hits = new EventRecorder<HitEvent>(host.Resolve<EventPort<HitEvent>>());
+
+SpawnedMold target = host.Spawn(targetPrefab, new TargetOrder(3));
+target.Resolve<Target>().Damage(3);
+
+Assert.AreEqual(1, hits.Events.Count);
+target.End();
+```
+
+`Dispose` で、親と生成した個体をまとめて破棄します。

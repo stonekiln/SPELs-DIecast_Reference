@@ -1,18 +1,19 @@
-# AI エージェント向け実装ガードレール（SPELs-DIecast 1.3+）
+# AI エージェント向け実装ガードレール（SPELs-DIecast 1.4+）
 
 このセクションは、SPELs-DIecast を使って Unity コードを生成・保守する AI エージェントが**取り違えやすい制約・禁止パターン**をまとめた補足です（人間向け HTML ページには出力されず、`llms-full.txt` にのみ結合されます）。
 
 ## 1. 廃止済み旧 API を生成しない
 
-`0.5.0` 以降（現行 `1.3+`）で廃止された以下の API は使用禁止です。
+`0.5.0` 以降（現行 `1.4+`）で廃止された以下の API は使用禁止です。
 
-| 廃止済み（生成禁止） | 現行 API（`1.3+`） |
+| 廃止済み（生成禁止） | 現行 API（`1.4+`） |
 |---|---|
 | `builder.Register<TScope>()` | `builder.Register().Inject(out factory)` |
 | `builder.RegisterPooled<TScope>(...)` | `builder.Register().Inject(out pooledFactory, maxRetained: 64)` |
 | `ActionFactory<...>` | `Factory<Action<...>>` / `Factory<Func<..., TResult>>` |
 | `ReleaseRequest` / `hub.Release` | `EndRequest` / `hub.End` |
 | `LifetimeOwnership` / `ownership.Track` / `ChildObjects`（`1.3.0` で非推奨） | `IOwnershipTracker` を `Inject` して `Track` / `Untrack`（`1.3.0+`） |
+| `LifetimePool` / `LifetimePoolStorage<T>`（`1.4.0` で非推奨） | `PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll`・`Prewarm`。Mold 以外のプールは `UnityEngine.Pool.ObjectPool<T>` |
 
 - プール有無はフィールドの型（`Factory<TDelegate>` vs `PooledFactory<TDelegate>`）で決まります。`maxRetained` は `PooledFactory` の `Inject` 呼び出しにのみ指定します（1 以上、既定 64）。
 

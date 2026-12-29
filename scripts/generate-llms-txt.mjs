@@ -125,7 +125,7 @@ function main() {
   const header = [
     '# SPELs-DIecast リファレンス（日本語全ページ統合版 / llms-full.txt）',
     '',
-    '- Package: `com.stonekiln.spels-diecast` (`1.3+`, OpenUPM)',
+    '- Package: `com.stonekiln.spels-diecast` (`1.4+`, OpenUPM)',
     '- Target Unity: `Unity 6 (6000.3+)`',
     '- Dependencies: `jp.hadashikick.vcontainer: 1.19.0`, `org.nuget.r3: 1.3.1`, `com.unity.modules.ui: 1.0.0` (`com.cysharp.r3` optional)',
     '- Repository: https://github.com/stonekiln/SPELs-DIecast',
@@ -142,7 +142,7 @@ function main() {
   const indexText = [
     '# SPELs-DIecast',
     '',
-    '> Unity 6 (6000.3+) 向け、VContainer + R3 ベースの個体スコープ（Scopes）・抽象化プレハブ事前生成（Prefabs/Mold）・型付きイベント通信（Events）・貸出期間寿命とプーリング（Lifetimes）統合フレームワーク（`com.stonekiln.spels-diecast` 1.3+）。',
+    '> Unity 6 (6000.3+) 向け、VContainer + R3 ベースの個体スコープ（Scopes）・抽象化プレハブ事前生成（Prefabs/Mold）・型付きイベント通信（Events）・貸出期間寿命とプーリング（Lifetimes）統合フレームワーク（`com.stonekiln.spels-diecast` 1.4+）。',
     '',
     `- [Full Japanese Reference (llms-full.txt)](${baseUrl}/llms-full.txt): 日本語リファレンス全10ページ（G-01〜G-10）の単一結合テキスト`,
     '',
