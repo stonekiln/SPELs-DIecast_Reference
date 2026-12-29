@@ -276,12 +276,14 @@ string path = MoldAuthoring.Create("UI/Popup", typeof(PopupLifetime), root =>
 | `Plan(moldPath, scopeType, build)` | 何も保存せず、起こる変更と止まる理由を返す |
 | `SetReference(component, field, target)` | シリアライズされた参照を設定する。項目が無い、型が合わないときは [`SPELS0122`](/errors#spels0122) |
 | `GenerateScripts(moldPath, options)` | Lifetime のクラスを 1 回だけ書き出し、コンパイルの後でスコープ型に設定する。同じ名前のファイルや型があれば [`SPELS0124`](/errors#spels0124) |
+| `RebuildOpenScenes()` | メニューの **Rebuild open scenes** と同じ（`1.5.0+`） |
+| `PrepareBuild(scenePaths)` | Build Settings にないシーンを `BuildPipeline.BuildPlayer` に渡す前に呼ぶ（`1.5.0+`） |
 
 Project ウィンドウの **Assets > Create > SPELs-DIecast > Mold** でも、空の Mold を作れます。一覧・作成・検査・スクリプトの生成は、**SPELs-DIecast > Mold catalog** ウィンドウからもできます。
 
 ## 7. テストで生成する（`1.4.0+`） {#testing}
 
-`DIecast.Testing` は、PlayMode のテストから Mold を生成して終わらせる最小の道具です。使うには、テストの asmdef の参照に `DIecast.Testing` を足し、`Packages/manifest.json` に `"testables": ["com.stonekiln.spels-diecast"]` を書きます（書かないと `DIecast.Testing` はコンパイルされません。テスト以外のビルドには含まれません）。
+`DIecast.Testing` は、PlayMode のテストから Mold を生成して終わらせる最小の道具です。使うには、テストの asmdef の参照に `DIecast.Testing` を足し、`Packages/manifest.json` に `"testables": ["com.stonekiln.spels-diecast"]` を書きます（書かないと `DIecast.Testing` はコンパイルされません。テスト以外のビルドには含まれません）。asmdef を使わないプロジェクトの `Editor` フォルダのテストからは、参照を足さずに使えます（`1.5.0+`）。ゲーム本体のコードから使うと、コンパイルエラー [`SPELS0127`](/errors#spels0127) になります。
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());
@@ -295,3 +297,19 @@ target.End();
 ```
 
 `Dispose` で、親と生成した個体をまとめて破棄します。
+
+Mold がさらに別の Mold を生成する場合は、`MoldTestHost.WithCatalog(catalog, register)`（`1.5.0+`）で作り、そのシーンの生成されたカタログ（`Catalog_*.asset`）を `ScriptableObject` として渡します。
+
+### Mold を作らずに部品を試す（`1.5.0+`） {#component-test-host}
+
+`ComponentTestHost` は、コードで組んだ GameObject の部品を、1 つの個体として使い回します。引数は `Begin` で渡し、`End`（または部品が発行する EndRequest）で使用を終えます。`PooledFactory` で返して借り直したときと同じ順で、部品が呼ばれます。
+
+```csharp
+using var host = new ComponentTestHost(cardObject, builder => builder.RegisterEventHub<CardEventHub>());
+host.Begin(firstSkill);
+host.End();
+host.Begin(secondSkill);
+Assert.AreEqual(LifecycleState.Active, host.State);
+```
+
+SPELs のインターフェイスを持つ部品は自動で登録します。それ以外の部品は `register` で登録してください。Factory を持つ部品は扱えないので、`MoldTestHost` を使います。

@@ -1,11 +1,11 @@
 ---
 title: Overview（概要・全体像）
-description: SPELs-DIecast (com.stonekiln.spels-diecast 1.4+) の概要、最小コード例、向くケース・向かないケース、依存性注入×イベント駆動の利点と不利な点、4機能群とドキュメント案内。
+description: SPELs-DIecast (com.stonekiln.spels-diecast 1.5+) の概要、最小コード例、向くケース・向かないケース、依存性注入×イベント駆動の利点と不利な点、4機能群とドキュメント案内。
 ---
 
 # SPELs-DIecast リファレンス
 
-**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.4+`、MIT License）は、**多様なオブジェクトの管理と、それらの相互作用を、依存性注入（DI）とイベント駆動のリアクティブなプログラミングで整理する** Unity 用フレームワークです（**Unity 6（`6000.3+`）**）。Prefab 単位の DI スコープ、引数付きの生成、型付きイベント通信、プーリングをまとめて扱います。内部では DI に **VContainer**（`1.19.0`）、イベントに **R3**（`1.3.1`）を使い、導入すると自動で入ります。
+**SPELs-DIecast**（`com.stonekiln.spels-diecast`、`1.5+`、MIT License）は、**多様なオブジェクトの管理と、それらの相互作用を、依存性注入（DI）とイベント駆動のリアクティブなプログラミングで整理する** Unity 用フレームワークです（**Unity 6（`6000.3+`）**）。Prefab 単位の DI スコープ、引数付きの生成、型付きイベント通信、プーリングをまとめて扱います。内部では DI に **VContainer**（`1.19.0`）、イベントに **R3**（`1.3.1`）を使い、導入すると自動で入ります。
 
 > 名称の **SPEL** は 4 つの機能群（**S**copes / **P**refabs / **E**vents / **L**ifetimes）に由来します。コード上では **`using DIecast.Scopes;` / `DIecast.Prefabs;` / `DIecast.Events;` / `DIecast.Lifetimes;`** の 4 名前空間だけを使います。
 

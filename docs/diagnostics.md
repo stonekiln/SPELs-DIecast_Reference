@@ -45,7 +45,7 @@ flowchart TB
 | **Player ビルド時** | ビルド対象シーンの全カタログ・配置 `Mold` 照合・`[EventHub]` 検証と IL2CPP 用 `link.xml` 生成を実行。 | **`BuildFailedException` でビルドを中断**。 |
 
 ::: tip カスタムビルドスクリプトを使う場合
-`EditorBuildSettings.scenes` 以外のシーンを `BuildPipeline.BuildPlayer(BuildPlayerOptions)` で直接ビルドする場合は、直前に **`MoldBaker.PrepareBuild(options.scenes)`** を呼び出してください。
+`EditorBuildSettings.scenes` 以外のシーンを `BuildPipeline.BuildPlayer(BuildPlayerOptions)` で直接ビルドする場合は、直前に **`MoldAuthoring.PrepareBuild(options.scenes)`**（`1.5.0+`。それより前は `MoldBaker.PrepareBuild`）を呼び出してください。
 :::
 
 ---
@@ -155,6 +155,6 @@ Unity -batchmode -nographics -projectPath . -executeMethod DIecast.Editor.MoldBa
 - [`SPELS0074`](/errors#spels0074) シーンが未保存
 - [`SPELS0080`](/errors#spels0080) シーンとカタログが一致しない
 - [`SPELS0001`](/errors#spels0001) Mold の事前生成情報が無い・古い
-- [`SPELS0079`](/errors#spels0079) `MoldBaker.PrepareBuild` を呼んでいない（自前のビルド）
+- [`SPELS0079`](/errors#spels0079) `MoldAuthoring.PrepareBuild` を呼んでいない（自前のビルド）
 - [`SPELS0076`](/errors#spels0076) ビルド中のシーン階層が保存と違う
 - [`SPELS0082`](/errors#spels0082) `[EventHub]` の保持設定を生成できない（`SPELS0048`〜`SPELS0055` を参照）

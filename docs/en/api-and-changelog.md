@@ -78,7 +78,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 
 | Public type | Declaration and inheritance | Main public members |
 |---|---|---|
-| `UsageLifetime` | `public sealed class : IDisposable` | `CancellationToken Token { get; }` / `bool IsDisposed { get; }` / `Dispose()` |
+| `UsageLifetime` | `public sealed class : IDisposable` | `CancellationToken Token { get; }` / `bool IsDisposed { get; }` / `Dispose()` (calling it directly is deprecated in `1.5.0`) |
 | `UsageLifetimeExtensions` | `public static class` | `static T AddTo<T>(this T resource, UsageLifetime lifetime) where T : IDisposable` |
 | `IViewUpdatable` / `IViewBindable` | `public interface` | `UpdateView(ViewContext)` / `ViewBinding View { get; }` (mutually exclusive on the same component) |
 | `ViewBinding` | `public abstract class` | `ViewBinding.Of<T1..T3>(source..., update, updated = null)` |
@@ -92,7 +92,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 
 ### 1.6 Editor API for Custom Builds (`DIecast.Editor`)
 
-- `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)`: the pre-baking entry points to call from CI or right before a custom `BuildPipeline.BuildPlayer`.
+- `MoldAuthoring.RebuildOpenScenes()` / `MoldAuthoring.PrepareBuild(scenePaths)` (`1.5.0+`): the pre-baking entry points to call from CI or right before a custom `BuildPipeline.BuildPlayer`. `MoldBaker.RebuildOpenScenes` / `PrepareBuild`, which do the same, are deprecated in `1.5.0`.
 - `MoldBatch.Rebuild()` / `Validate()` / `Export()` (`1.2.0+`): entry points for `-executeMethod`. Exit codes are 0 (success), 2 (check found errors) and 3 (exception). See [headless runs](/en/diagnostics#headless)
 - `MoldSettings` (generated folder added in `1.2.0+`): `PrefabRoot`, `GeneratedRoot`, `DefaultGeneratedRoot`, `SavePrefabRoot(string)`, `SaveGeneratedRoot(string)`. `MoldBaker.GeneratedRoot` changed from a constant to a property
 - `MoldAuthoring` (`1.4.0+`): `Create`, `Edit`, `Plan`, `SetReference`, `GenerateScripts`, `ApplyPendingScripts`. [Create Molds from code](/en/prefabs-and-molds#authoring)
@@ -100,6 +100,26 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 ### 1.7 For tests (`DIecast.Testing`, `1.4.0+`)
 
 - `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>`: spawn and end Molds from PlayMode tests. Add `DIecast.Testing` to the references of your test asmdef, and list this package in `testables` in `manifest.json`. [Spawn in tests](/en/prefabs-and-molds#testing)
+- `MoldTestHost.WithCatalog(catalog, register)` (`1.5.0+`): for Molds that spawn other Molds.
+- `ComponentTestHost` (`1.5.0+`): reuse and test components built in code, without a Mold.
+- Since `1.5.0`, tests in an `Editor` folder of a project without asmdefs can use them too. Using them from game code is a compile error, [`SPELS0127`](/en/errors#spels0127).
+
+### 1.8 Removed from the public API in `2.0.0` (deprecated in `1.5.0`) {#deprecated-150}
+
+Once `1.5.0` builds with no warnings, you can move to `2.0.0` as is.
+
+| Deprecated type or member | Replacement |
+|---|---|
+| `LifetimeArguments`, `LifecycleRunner`, `LifecycleParticipants` | Spawn with `Factory` or `PooledFactory`. In tests, use `ComponentTestHost` |
+| Calling `UsageLifetime.Dispose()` directly | End a use with `LifecycleEventHub.End`. End a `UsageLifetime` you created yourself with `using` |
+| `MoldBaker` | `MoldAuthoring.RebuildOpenScenes` and `PrepareBuild`, `MoldBatch`, `MoldSettings.PrefabRoot` and `GeneratedRoot` |
+| `MoldBuildGuard` | None (it runs automatically on every build) |
+| `PrefabCatalog`, `MoldEntry`, `MoldDependency` | `MoldObjects.Load`, or `index.json` of the AI output. In tests, `MoldTestHost.WithCatalog` |
+| The `MoldTestHost` constructor that takes a `catalog` | `MoldTestHost.WithCatalog` |
+| `FactoryBinding`, `MoldMetadata.Bindings`, `EventHubMetadata` | Internal data. Use `index.json` of the AI output |
+| `MoldMetadata.EditorBake` | `MoldAuthoring` |
+| `MoldSceneBootstrap` | None (pre-baking adds it to the scene) |
+| Constructors of `SpawnerBuilder`, `ComponentRegister`, `ContainerInstaller` | Use the instances that `SpawnConfigure`, `Register` and `Install` receive |
 
 ---
 
@@ -133,6 +153,7 @@ From `1.0.0` on, we follow **SemVer** (a major version for a change that breaks 
 
 | Version | What to check or migrate | Storage format / regeneration |
 |---|---|---|
+| **`1.5.0`** | **Types and members that stop being public in `2.0.0` are now deprecated** ([list](#deprecated-150)). Added as replacements: `ComponentTestHost`, `MoldTestHost.WithCatalog`, and `MoldAuthoring.RebuildOpenScenes` / `PrepareBuild`. Using `DIecast.Testing` from game code is now a compile error, [`SPELS0127`](/en/errors#spels0127). | `6` (no regeneration) |
 | **`1.4.0`** | **Regeneration required.** Open the target scenes, run **SPELs-DIecast > Rebuild open scenes**, and commit the scenes and the changed prefabs. **Behavior change**: a scope type that does not override `Register` now [registers its components automatically](/en/scopes#auto-registration). Instances made by a `Factory` end when the spawner's display parent is destroyed. Adds [using a Mold's root as the scope](/en/prefabs-and-molds#root-scope), [creating Molds from code](/en/prefabs-and-molds#authoring), `ActiveCount`, `IdleCount`, `EndAll` and `Prewarm` on `PooledFactory`, and [test helpers](/en/prefabs-and-molds#testing). **`LifetimePool` and `LifetimePoolStorage<T>` are deprecated.** | **`6` (regeneration required)** |
 | **`1.3.0`** | Adds `IOwnershipTracker` for targets whose Transform parent has moved ([usage](/en/scopes#ownership)). **`LifetimeOwnership` and `ChildObjects` are deprecated.** `UsageLifetime.Token` and the per-use `LifecycleEventHub` are now created when first used, which reduces allocations per reuse. Input Map leases skip rebuilding when the set of active Maps does not change. Order and notification contracts are unchanged. | `5` (no regeneration) |
 | **`1.2.0`** | Adds Mold checking (**Validate Molds**, headless `MoldBatch`), a configurable generated folder (`generatedRoot`), runtime statistics, optional AI output and bundled documents. **`MoldBaker.GeneratedRoot` changed from a constant to a property.** If you used it where a constant is required (such as an attribute argument), use `MoldSettings.DefaultGeneratedRoot`. | `5` (no regeneration) |
