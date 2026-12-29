@@ -19,6 +19,7 @@ export const JA_PAGES = [
   { id: 'G-08', route: '/input-system', file: 'input-system.md', title: 'Input System Integration（新Input System連携）' },
   { id: 'G-09', route: '/diagnostics', file: 'diagnostics.md', title: 'Diagnostics & Guards（事前生成・静的検査・エラー対処）' },
   { id: 'G-10', route: '/api-and-changelog', file: 'api-and-changelog.md', title: 'Public API & Migration（公開API一覧・変更履歴・移行ガイド）' },
+  { id: 'G-11', route: '/ai-tools', file: 'ai-tools.md', title: 'AI Tools（AI 開発の支援）' },
 ];
 
 function stripFrontmatter(raw) {
@@ -111,7 +112,7 @@ function main() {
   }
 
   const tocLines = [
-    '## 収録ページ目次（G-01 〜 G-10）',
+    `## 収録ページ目次（G-01 〜 ${JA_PAGES.at(-1).id}）`,
     ...JA_PAGES.map((p) => `- \`${p.id}\` \`${p.route}\` — ${p.title}`),
   ];
   if (aiEntries.length > 0) {
@@ -144,7 +145,7 @@ function main() {
     '',
     '> Unity 6 (6000.3+) 向け、VContainer + R3 ベースの個体スコープ（Scopes）・抽象化プレハブ事前生成（Prefabs/Mold）・型付きイベント通信（Events）・貸出期間寿命とプーリング（Lifetimes）統合フレームワーク（`com.stonekiln.spels-diecast` 1.5+）。',
     '',
-    `- [Full Japanese Reference (llms-full.txt)](${baseUrl}/llms-full.txt): 日本語リファレンス全10ページ（G-01〜G-10）の単一結合テキスト`,
+    `- [Full Japanese Reference (llms-full.txt)](${baseUrl}/llms-full.txt): 日本語リファレンス全${JA_PAGES.length}ページ（G-01〜${JA_PAGES.at(-1).id}）の単一結合テキスト`,
     '',
     '## Pages (Japanese)',
     ...JA_PAGES.map((p) => `- [${p.id}: ${p.title}](${baseUrl}${p.route === '/' ? '/' : p.route})`),
