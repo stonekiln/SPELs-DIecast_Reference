@@ -276,12 +276,14 @@ string path = MoldAuthoring.Create("UI/Popup", typeof(PopupLifetime), root =>
 | `Plan(moldPath, scopeType, build)` | Saves nothing and returns the changes and the reasons it would stop |
 | `SetReference(component, field, target)` | Sets a serialized reference. [`SPELS0122`](/en/errors#spels0122) if the field does not exist or the type does not fit |
 | `GenerateScripts(moldPath, options)` | Writes the Lifetime class once, and sets it as the scope type after compiling. [`SPELS0124`](/en/errors#spels0124) if a file or type with the same name exists |
+| `RebuildOpenScenes()` | The same as the **Rebuild open scenes** menu (`1.5.0+`) |
+| `PrepareBuild(scenePaths)` | Call before passing a scene that is not in Build Settings to `BuildPipeline.BuildPlayer` (`1.5.0+`) |
 
 **Assets > Create > SPELs-DIecast > Mold** in the Project window also creates an empty Mold. The **SPELs-DIecast > Mold catalog** window lists, creates, checks and generates scripts.
 
 ## 7. Spawn in tests (`1.4.0+`) {#testing}
 
-`DIecast.Testing` is a small tool to spawn and end Molds from PlayMode tests. To use it, add `DIecast.Testing` to the references of your test asmdef, and add `"testables": ["com.stonekiln.spels-diecast"]` to `Packages/manifest.json` (without it, `DIecast.Testing` is not compiled. It is not included in other builds).
+`DIecast.Testing` is a small tool to spawn and end Molds from PlayMode tests. To use it, add `DIecast.Testing` to the references of your test asmdef, and add `"testables": ["com.stonekiln.spels-diecast"]` to `Packages/manifest.json` (without it, `DIecast.Testing` is not compiled. It is not included in other builds). Tests in an `Editor` folder of a project without asmdefs can use it without adding references (`1.5.0+`). Using it from game code is a compile error, [`SPELS0127`](/en/errors#spels0127).
 
 ```csharp
 using var host = new MoldTestHost(builder => builder.RegisterEvent<HitEvent>());
@@ -295,3 +297,19 @@ target.End();
 ```
 
 `Dispose` destroys the parent and the spawned instances together.
+
+If the Mold spawns other Molds, create the host with `MoldTestHost.WithCatalog(catalog, register)` (`1.5.0+`) and pass the scene's generated catalog (`Catalog_*.asset`) as a `ScriptableObject`.
+
+### Test components without a Mold (`1.5.0+`) {#component-test-host}
+
+`ComponentTestHost` reuses the components of a GameObject built in code as one instance. Pass the arguments to `Begin`, and end the use with `End` (or an EndRequest from a component). Components are called in the same order as when a `PooledFactory` instance is returned and rented again.
+
+```csharp
+using var host = new ComponentTestHost(cardObject, builder => builder.RegisterEventHub<CardEventHub>());
+host.Begin(firstSkill);
+host.End();
+host.Begin(secondSkill);
+Assert.AreEqual(LifecycleState.Active, host.State);
+```
+
+Components with SPELs interfaces are registered automatically; register the others in `register`. Components with Factories are not supported, so use `MoldTestHost` for them.

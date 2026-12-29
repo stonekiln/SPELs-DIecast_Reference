@@ -45,7 +45,7 @@ flowchart TB
 | **On Player build** | Runs the full catalog of the scenes to build, the check of placed `Mold`s, the `[EventHub]` validation, and the generation of `link.xml` for IL2CPP. | **Aborts the build with a `BuildFailedException`**. |
 
 ::: tip If you use a custom build script
-If you build scenes other than `EditorBuildSettings.scenes` directly with `BuildPipeline.BuildPlayer(BuildPlayerOptions)`, call **`MoldBaker.PrepareBuild(options.scenes)`** right before.
+If you build scenes other than `EditorBuildSettings.scenes` directly with `BuildPipeline.BuildPlayer(BuildPlayerOptions)`, call **`MoldAuthoring.PrepareBuild(options.scenes)`** (`1.5.0+`; `MoldBaker.PrepareBuild` before that) right before.
 :::
 
 ---
@@ -155,6 +155,6 @@ The Japanese text of the old versions has been replaced by IDs as follows. If yo
 - [`SPELS0074`](/en/errors#spels0074) The scene is unsaved
 - [`SPELS0080`](/en/errors#spels0080) The scene and the catalog do not match
 - [`SPELS0001`](/en/errors#spels0001) The Mold's pre-baked information is missing or stale
-- [`SPELS0079`](/en/errors#spels0079) `MoldBaker.PrepareBuild` was not called (a custom build)
+- [`SPELS0079`](/en/errors#spels0079) `MoldAuthoring.PrepareBuild` was not called (a custom build)
 - [`SPELS0076`](/en/errors#spels0076) The scene hierarchy during the build differs from the saved one
 - [`SPELS0082`](/en/errors#spels0082) The preservation settings for `[EventHub]` cannot be generated (see `SPELS0048` to `SPELS0055`)

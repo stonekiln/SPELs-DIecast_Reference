@@ -78,7 +78,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 
 | 公開型 | 宣言・継承 | 主な公開メンバー |
 |---|---|---|
-| `UsageLifetime` | `public sealed class : IDisposable` | `CancellationToken Token { get; }` / `bool IsDisposed { get; }` / `Dispose()` |
+| `UsageLifetime` | `public sealed class : IDisposable` | `CancellationToken Token { get; }` / `bool IsDisposed { get; }` / `Dispose()`（直接呼ぶのは `1.5.0` で非推奨） |
 | `UsageLifetimeExtensions` | `public static class` | `static T AddTo<T>(this T resource, UsageLifetime lifetime) where T : IDisposable` |
 | `IViewUpdatable` / `IViewBindable` | `public interface` | `UpdateView(ViewContext)` / `ViewBinding View { get; }`（同一部品で排他） |
 | `ViewBinding` | `public abstract class` | `ViewBinding.Of<T1..T3>(source..., update, updated = null)` |
@@ -92,7 +92,7 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 
 ### 1.6 カスタムビルド用 Editor API（`DIecast.Editor`）
 
-- `MoldBaker.RebuildOpenScenes()` / `MoldBaker.PrepareBuild(string[] scenePaths)` — CI やカスタム `BuildPipeline.BuildPlayer` の直前に呼ぶ事前生成エントリ。
+- `MoldAuthoring.RebuildOpenScenes()` / `MoldAuthoring.PrepareBuild(scenePaths)`（`1.5.0+`） — CI やカスタム `BuildPipeline.BuildPlayer` の直前に呼ぶ事前生成エントリ。同じ働きの `MoldBaker.RebuildOpenScenes` / `PrepareBuild` は `1.5.0` で非推奨です。
 - `MoldBatch.Rebuild()` / `Validate()` / `Export()`（`1.2.0+`） — `-executeMethod` の入口。終了コードは 0（成功）・2（検査で誤り）・3（例外）。[画面なしの実行](/diagnostics#headless)
 - `MoldSettings`（`1.2.0+` で生成先を追加） — `PrefabRoot`、`GeneratedRoot`、`DefaultGeneratedRoot`、`SavePrefabRoot(string)`、`SaveGeneratedRoot(string)`。`MoldBaker.GeneratedRoot` は定数からプロパティになった
 - `MoldAuthoring`（`1.4.0+`） — `Create`・`Edit`・`Plan`・`SetReference`・`GenerateScripts`・`ApplyPendingScripts`。[コードから Mold を作る](/prefabs-and-molds#authoring)
@@ -100,6 +100,26 @@ builder.Register().Inject(out warnBannerPool, nameof(warnBannerPool), maxRetaine
 ### 1.7 テスト用（`DIecast.Testing`、`1.4.0+`）
 
 - `MoldTestHost` / `SpawnedMold` / `EventRecorder<T>` — PlayMode のテストから Mold を生成して終わらせる道具。テストの asmdef の参照に `DIecast.Testing` を足し、`manifest.json` の `testables` にこのパッケージを書いて使います。[テストで生成する](/prefabs-and-molds#testing)
+- `MoldTestHost.WithCatalog(catalog, register)`（`1.5.0+`） — Mold がさらに別の Mold を生成するときに使います。
+- `ComponentTestHost`（`1.5.0+`） — Mold を作らずに、コードで組んだ部品を使い回して試します。
+- `1.5.0+` は、asmdef を使わないプロジェクトの `Editor` フォルダのテストからも使えます。ゲーム本体のコードから使うと、コンパイルエラー [`SPELS0127`](/errors#spels0127) になります。
+
+### 1.8 `2.0.0` で公開をやめるもの（`1.5.0` で非推奨） {#deprecated-150}
+
+`1.5.0` で警告を 0 にすると、そのまま `2.0.0` へ上げられます。
+
+| 非推奨の型・メンバー | 代わり |
+|---|---|
+| `LifetimeArguments`・`LifecycleRunner`・`LifecycleParticipants` | 生成は `Factory`・`PooledFactory`。テストは `ComponentTestHost` |
+| `UsageLifetime.Dispose()` の直接の呼び出し | 使用の終了は `LifecycleEventHub.End`。自分で作った `UsageLifetime` は `using` で終える |
+| `MoldBaker` | `MoldAuthoring.RebuildOpenScenes`・`PrepareBuild`、`MoldBatch`、`MoldSettings.PrefabRoot`・`GeneratedRoot` |
+| `MoldBuildGuard` | なし（ビルドのたびに自動で動く） |
+| `PrefabCatalog`・`MoldEntry`・`MoldDependency` | `MoldObjects.Load`、AI 向け出力の `index.json`。テストは `MoldTestHost.WithCatalog` |
+| `MoldTestHost` の `catalog` を受け取るコンストラクター | `MoldTestHost.WithCatalog` |
+| `FactoryBinding`・`MoldMetadata.Bindings`・`EventHubMetadata` | 内部のデータ。AI 向け出力の `index.json` |
+| `MoldMetadata.EditorBake` | `MoldAuthoring` |
+| `MoldSceneBootstrap` | なし（事前生成がシーンに足す） |
+| `SpawnerBuilder`・`ComponentRegister`・`ContainerInstaller` のコンストラクター | `SpawnConfigure`・`Register`・`Install` が受け取るものを使う |
 
 ---
 
@@ -133,6 +153,7 @@ VContainer の `EnableDiagnostics` が有効だと登録・解決のたびにス
 
 | 版 | 確認・移行内容 | 保存形式 / 再生成 |
 |---|---|---|
+| **`1.5.0`** | **`2.0.0` で公開をやめる型とメンバーに、非推奨の予告を付けました**（[一覧](#deprecated-150)）。代わりに、`ComponentTestHost`、`MoldTestHost.WithCatalog`、`MoldAuthoring.RebuildOpenScenes`・`PrepareBuild` を追加しました。ゲーム本体が `DIecast.Testing` を使うと、コンパイルエラー [`SPELS0127`](/errors#spels0127) になります。 | `6`（再生成不要） |
 | **`1.4.0`** | **再生成が必要です。** 対象のシーンを開いて **SPELs-DIecast > Rebuild open scenes** を実行し、シーンと変わった Prefab をコミットしてください。**挙動変更**: `Register` を上書きしていないスコープ型は、部品を[自動登録](/scopes#auto-registration)します。`Factory` で作った個体は、生成元の表示親が破棄されると片付きます。[ルートをスコープにする指定](/prefabs-and-molds#root-scope)、[コードから Mold を作る API](/prefabs-and-molds#authoring)、`PooledFactory` の `ActiveCount`・`IdleCount`・`EndAll`・`Prewarm`、[テストの補助](/prefabs-and-molds#testing)を追加しました。**`LifetimePool` と `LifetimePoolStorage<T>` は非推奨**です。 | **`6`（再生成が必要）** |
 | **`1.3.0`** | Transform の親を移した対象を預ける `IOwnershipTracker` を追加しました（[使い方](/scopes#ownership)）。**`LifetimeOwnership` と `ChildObjects` は非推奨**です。`UsageLifetime.Token` と使用ごとの `LifecycleEventHub` を使われたときに初めて作るようにして、再利用 1 回の割当を減らしました。入力の Map の貸し借りで、有効な Map の集合が変わらないときは作り直しを省きます。順番と通知の契約は変わりません。 | `5`（再生成不要） |
 | **`1.2.0`** | 検査（**Validate Molds**、画面なしの `MoldBatch`）、生成先の設定（`generatedRoot`）、実行時の統計、任意の AI 向け出力、同梱文書を追加しました。**`MoldBaker.GeneratedRoot` が定数からプロパティになりました**。属性の引数などの定数が要る場所で使っている場合は、`MoldSettings.DefaultGeneratedRoot` に替えてください。 | `5`（再生成不要） |
